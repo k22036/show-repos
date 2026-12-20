@@ -1,0 +1,33 @@
+[run]
+bun = true
+
+[lint]
+typeAware = true
+
+[lint.categories]
+suspicious = "error"
+
+[lint.rules]
+"eqeqeq" = "error"
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-floating-promises" = "error"
+"import/no-unassigned-import" = ["error", { allow = ["**/*.css"] }]
+"jsx-a11y/alt-text" = "error"
+"jsx-a11y/anchor-is-valid" = "error"
+"nextjs/no-async-client-component" = "error"
+"nextjs/no-html-link-for-pages" = "error"
+"nextjs/no-img-element" = "error"
+"nextjs/no-sync-scripts" = "error"
+
+[fmt]
+printWidth = 80
+tabWidth = 2
+useTabs = false
+semi = true
+singleQuote = false
+trailingComma = "all"
+endOfLine = "lf"
+sortImports = true
+
+[fmt.sortTailwindcss]
+stylesheet = "./app/globals.css"
