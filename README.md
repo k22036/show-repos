@@ -22,5 +22,14 @@ bun run dev
 | `bun fmt --check`   | フォーマットを検証                                        |
 | `bun run typecheck` | Next.js のルート型を生成してから `bun check` で型チェック |
 | `bun run verify`    | lint・フォーマット・型チェックをまとめて実行              |
+| `bun test`          | Bun のテストを実行                                        |
 | `bun run build`     | `next build` で型チェックと本番用ビルドを実行             |
 | `bun run start`     | 本番用ビルドを起動                                        |
+
+## カタログのテスト
+
+`bun test` で、検索条件の初期値とサンプルデータを検証できます。GitHub への接続や `OCTOKIT_AUTH_TOKEN` の設定は不要です。
+
+[`createCatalogFixture(count?)`](tests/fixtures/catalog.ts) は共有の [`Catalog`](libs/catalog/types.ts) 型でサンプルを返します。引数を省くと説明・言語の欠損や長い名前などを含むデータを返します。`createCatalogFixture(0)` で空の一覧、`createCatalogFixture(101)` で 100 件を超える一覧を再現できます。
+
+検索条件の初期値は [`DEFAULT_CATALOG_QUERY`](libs/catalog/defaults.ts) を参照してください。`language` の空文字は、言語が未設定のリポジトリを含む全言語を表します。
