@@ -10,7 +10,7 @@ interface SearchControlsProps {
 }
 
 const fieldClassName =
-  "min-h-12 w-full rounded-md border border-line bg-canvas px-3";
+  "min-h-12 w-full rounded-md border border-muted bg-canvas px-3";
 
 function isComposing(event: KeyboardEvent) {
   // Some browsers report 229 when the key ends an IME composition.
@@ -74,7 +74,7 @@ export function SearchControls({
         <input
           ref={searchInput}
           id={searchId}
-          className={fieldClassName}
+          className={`${fieldClassName} placeholder:text-muted`}
           type="search"
           placeholder="Name or description"
           aria-keyshortcuts="/ Escape"
