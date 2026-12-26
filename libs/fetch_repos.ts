@@ -11,13 +11,13 @@ const githubRepositorySchema = z.object({
   id: z.int(),
   full_name: z.string(),
   name: z.string(),
-  html_url: z.string(),
+  html_url: z.httpUrl(),
   description: z.string().nullish(),
   language: z.string().nullish(),
-  updated_at: z.string().pipe(z.coerce.date()).nullish(),
+  updated_at: z.iso.datetime({ offset: true }).pipe(z.coerce.date()).nullish(),
   fork: z.boolean(),
-  stargazers_count: z.int().optional(),
-  forks_count: z.int().optional(),
+  stargazers_count: z.int().nonnegative().optional(),
+  forks_count: z.int().nonnegative().optional(),
   default_branch: z.string().optional(),
 });
 

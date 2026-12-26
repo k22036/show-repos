@@ -343,11 +343,15 @@ test.each(["production", "test"] as const)(
 );
 
 describe("loadCatalog GitHub failures", () => {
-  test.each(["login", "html_url"] as const)(
-    "rejects a profile without %s before fetching repositories",
-    async (field) => {
+  test.each([
+    ["missing login", { login: undefined }],
+    ["missing URL", { html_url: undefined }],
+    ["malformed URL", { html_url: "broken-url" }],
+  ] as const)(
+    "rejects a profile with a %s before fetching repositories",
+    async (_scenario, invalidMetadata) => {
       githubFetch.mockResolvedValueOnce(
-        Response.json({ ...profile, [field]: undefined }),
+        Response.json({ ...profile, ...invalidMetadata }),
       );
 
       await expect(loadCatalog(login)).rejects.toMatchObject({
@@ -358,18 +362,24 @@ describe("loadCatalog GitHub failures", () => {
   );
 
   test.each([
-    ["name", { name: undefined }],
-    ["URL", { html_url: undefined }],
-    ["visibility", { private: undefined }],
-    ["description", { description: { unexpected: true } }],
-    ["star count", { stargazers_count: null }],
-    ["fork count", { forks_count: 1.5 }],
-    ["repository ID", { id: Number.MAX_SAFE_INTEGER + 1 }],
-    ["update date", { updated_at: "invalid date" }],
-    ["update date type", { updated_at: 1_800_000_000_000 }],
+    ["no name", { name: undefined }],
+    ["no URL", { html_url: undefined }],
+    ["a malformed URL", { html_url: "broken-url" }],
+    ["a non-HTTP URL", { html_url: "ftp://github.com/example-owner/repo" }],
+    ["no visibility", { private: undefined }],
+    ["an object as its description", { description: { unexpected: true } }],
+    ["a null star count", { stargazers_count: null }],
+    ["a negative star count", { stargazers_count: -1 }],
+    ["a fractional fork count", { forks_count: 1.5 }],
+    ["a negative fork count", { forks_count: -1 }],
+    ["an unsafe ID", { id: Number.MAX_SAFE_INTEGER + 1 }],
+    ["a malformed update date", { updated_at: "invalid date" }],
+    ["an impossible calendar date", { updated_at: "2026-02-30T00:00:00Z" }],
+    ["an update date without an offset", { updated_at: "2026-12-20T12:00:00" }],
+    ["a numeric update date", { updated_at: 1_800_000_000_000 }],
   ] as const)(
-    "rejects the whole catalog when a repository has an invalid or missing %s",
-    async (_field, invalidMetadata) => {
+    "rejects the whole catalog when a repository has %s",
+    async (_scenario, invalidMetadata) => {
       mockProfile();
       mockRepositoryPage([createRepository(1)], 2);
       mockRepositoryPage([{ ...createRepository(2), ...invalidMetadata }]);

@@ -7,7 +7,7 @@ import type { Catalog } from "./types";
 
 const githubProfileSchema = z.object({
   login: z.string(),
-  html_url: z.string(),
+  html_url: z.httpUrl(),
 });
 
 const errorMessages = {
