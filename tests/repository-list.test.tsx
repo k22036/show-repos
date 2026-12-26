@@ -37,7 +37,9 @@ test("each row shows the corresponding repository's details in the supplied orde
       descriptions: description ? [description] : [],
       fork,
       language: language ?? "未設定",
-      updatedAt: [updatedAt, updatedAt.slice(0, 10).replace(/-/g, "/")],
+      updatedAt: updatedAt
+        ? [updatedAt, updatedAt.slice(0, 10).replace(/-/g, "/")]
+        : undefined,
     })),
   );
   expect(html).not.toContain("No description provided");
@@ -51,6 +53,16 @@ test("the list formats update dates in UTC near midnight", () => {
     />,
   );
   expect(boundary).toContain('dateTime="2026-12-15T23:59:59Z">2026/12/15');
+});
+
+test("the list shows an unknown update date when it is unavailable", () => {
+  const [repository] = createCatalogFixture(1).items;
+  const html = renderToStaticMarkup(
+    <RepositoryList items={[{ ...repository, updatedAt: null }]} />,
+  );
+
+  expect(html).toContain("更新日：</span>不明");
+  expect(html).not.toContain("<time");
 });
 
 test("the list accepts an empty result without adding rows", () => {

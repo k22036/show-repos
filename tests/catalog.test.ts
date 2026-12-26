@@ -30,7 +30,7 @@ test("the catalog fixture includes the cases needed by the list and search", () 
   for (const item of items) {
     expect(item.fullName).toBe(`${owner.login}/${item.name}`);
     expect(item.url).toBe(`${owner.url}/${item.name}`);
-    expect(Number.isFinite(Date.parse(item.updatedAt))).toBe(true);
+    expect(Number.isFinite(Date.parse(item.updatedAt ?? ""))).toBe(true);
   }
 });
 

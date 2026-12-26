@@ -1,22 +1,21 @@
+import type { CatalogOwner } from "@/libs/catalog/types";
+
 type Props = {
-  data: {
-    login: string;
-    html_url: string;
-  };
+  owner: CatalogOwner;
 };
 
-const UserInfo = ({ data }: Props) => {
+const UserInfo = ({ owner }: Props) => {
   return (
     <div className="container mx-auto mb-4 rounded-sm bg-white p-4 shadow-lg">
       <div className="mb-2 text-2xl font-bold">Username:</div>
-      <div className="mb-4 text-xl">{data.login}</div>
+      <div className="mb-4 text-xl">{owner.login}</div>
       <div className="mb-2 text-2xl font-bold">GitHub:</div>
       <div className="text-xl">
         <a
-          href={data.html_url}
+          href={owner.url}
           className="text-blue-600 underline hover:text-blue-800"
         >
-          {data.html_url}
+          {owner.url}
         </a>
       </div>
     </div>
