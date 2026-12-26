@@ -17,11 +17,11 @@ const githubRepositorySchema = z.object({
   html_url: z.string(),
   description: z.string().nullish(),
   language: z.string().nullish(),
-  updated_at: z.string().pipe(z.coerce.date()),
+  updated_at: z.string().pipe(z.coerce.date()).nullish(),
   fork: z.boolean(),
-  stargazers_count: z.int(),
-  forks_count: z.int(),
-  default_branch: z.string(),
+  stargazers_count: z.int().optional(),
+  forks_count: z.int().optional(),
+  default_branch: z.string().optional(),
 });
 
 const errorMessages = {
@@ -104,11 +104,11 @@ function normalizeRepository(repository: GitHubRepository): Repository {
     url,
     description: description ?? null,
     language: language ?? null,
-    updatedAt: updatedAt.toISOString(),
+    updatedAt: updatedAt?.toISOString() ?? null,
     fork,
-    stars,
-    forks,
-    defaultBranch,
+    stars: stars ?? null,
+    forks: forks ?? null,
+    defaultBranch: defaultBranch ?? null,
   };
 }
 

@@ -170,6 +170,27 @@ describe("loadCatalog repository data", () => {
       `token ${token}`,
     );
   });
+
+  test("keeps repositories with unavailable metadata in the catalog", async () => {
+    const missingMetadata = {
+      stargazers_count: undefined,
+      forks_count: undefined,
+      default_branch: undefined,
+    };
+    mockProfile();
+    mockRepositoryPage([
+      { ...createRepository(1), ...missingMetadata, updated_at: null },
+      { ...createRepository(2), ...missingMetadata, updated_at: undefined },
+    ]);
+
+    const { items } = await loadCatalog(login);
+
+    expect(items).toMatchObject([
+      { id: 1, updatedAt: null, stars: null, forks: null, defaultBranch: null },
+      { id: 2, updatedAt: null, stars: null, forks: null, defaultBranch: null },
+    ]);
+    expect(githubFetch).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("loadCatalog development cache", () => {

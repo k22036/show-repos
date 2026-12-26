@@ -8,7 +8,7 @@ export const revalidate = 3600;
 export default async function Home() {
   const { owner, items } = await loadCatalog("k22036");
   const repositories = items.toSorted((a, b) =>
-    b.updatedAt.localeCompare(a.updatedAt),
+    (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
   );
 
   return (

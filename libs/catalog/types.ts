@@ -10,12 +10,12 @@ export interface Repository {
   url: string;
   description: string | null;
   language: string | null;
-  /** ISO 8601 timestamp in UTC. */
-  updatedAt: string;
+  /** ISO 8601 timestamp in UTC, or null if unavailable. */
+  updatedAt: string | null;
   fork: boolean;
-  stars: number;
-  forks: number;
-  defaultBranch: string;
+  stars: number | null;
+  forks: number | null;
+  defaultBranch: string | null;
 }
 
 export interface Catalog {

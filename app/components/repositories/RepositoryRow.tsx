@@ -39,9 +39,13 @@ export function RepositoryRow({ repository }: { repository: Repository }) {
       </div>
       <div>
         <span className="sr-only">更新日：</span>
-        <time className="whitespace-nowrap tabular-nums" dateTime={updatedAt}>
-          {dateFormatter.format(Date.parse(updatedAt))}
-        </time>
+        {updatedAt === null ? (
+          "不明"
+        ) : (
+          <time className="whitespace-nowrap tabular-nums" dateTime={updatedAt}>
+            {dateFormatter.format(Date.parse(updatedAt))}
+          </time>
+        )}
       </div>
     </li>
   );

@@ -26,10 +26,10 @@ test("the production home page shows newest repositories first and preserves the
   expect(stalePage.status).toBe(200);
   expect(stalePage.headers.get("x-nextjs-cache")).toBe("STALE");
   const repositoryNames = Array.from(
-    previousHtml.matchAll(/>(newer-repo|older-repo)</g),
+    previousHtml.matchAll(/>(newer-repo|older-repo|undated-repo)</g),
     ([, name]) => name,
   );
-  expect(repositoryNames).toEqual(["newer-repo", "older-repo"]);
+  expect(repositoryNames).toEqual(["newer-repo", "older-repo", "undated-repo"]);
 
   await server.waitForError("Could not load the GitHub catalog.");
   expect(github.requests).toEqual([...catalogRequests, ...catalogRequests]);
@@ -67,9 +67,13 @@ function startGitHubMock() {
       const name = secondPageFails ? "partial-update" : "older-repo";
       const nextPage = new URL(url.pathname + url.search, server.url);
       nextPage.searchParams.set("page", "2");
-      return Response.json([repository(1, name, "2026-12-01T00:00:00Z")], {
-        headers: { link: `<${nextPage.href}>; rel="next"` },
-      });
+      return Response.json(
+        [
+          repository(3, "undated-repo", null),
+          repository(1, name, "2026-12-01T00:00:00Z"),
+        ],
+        { headers: { link: `<${nextPage.href}>; rel="next"` } },
+      );
     },
   });
 
@@ -83,7 +87,7 @@ function startGitHubMock() {
   };
 }
 
-function repository(id: number, name: string, updatedAt: string) {
+function repository(id: number, name: string, updatedAt: string | null) {
   return {
     id,
     name,
