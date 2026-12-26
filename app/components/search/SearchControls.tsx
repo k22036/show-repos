@@ -18,6 +18,16 @@ function isComposing(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
+function isEditableTarget(target: EventTarget) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.matches(
+        'input, textarea, select, [role="textbox"], [role="combobox"]',
+      ))
+  );
+}
+
 export function SearchControls({
   items,
   query,
@@ -58,16 +68,7 @@ export function SearchControls({
         event.ctrlKey ||
         event.metaKey ||
         isComposing(event) ||
-        event
-          .composedPath()
-          .some(
-            (target) =>
-              target instanceof HTMLElement &&
-              (target.isContentEditable ||
-                target.matches(
-                  'input, textarea, select, [role="textbox"], [role="combobox"]',
-                )),
-          )
+        event.composedPath().some(isEditableTarget)
       ) {
         return;
       }
