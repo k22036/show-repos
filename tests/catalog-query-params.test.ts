@@ -23,6 +23,19 @@ test("round-trips Japanese text, URL punctuation, and each filter field", () => 
   expect(loadQuery(search)).toEqual(query);
 });
 
+test("preserves percent escapes in unrelated parameter names when serializing an existing query", () => {
+  const search = serializeQuery(
+    "?view%252Fmode=compact&view%252Fmode=details",
+    {
+      q: "repo",
+    },
+  );
+
+  const params = new URLSearchParams(search);
+  expect(params.getAll("view%2Fmode")).toEqual(["compact", "details"]);
+  expect(params.get("q")).toBe("repo");
+});
+
 test.each([
   ["fork=invalid&sort=name", { sort: "name" }],
   ["fork=only&sort=invalid", { fork: "only" }],
