@@ -13,15 +13,9 @@ const projectFiles = [
   "postcss.config.mjs",
   "tsconfig.json",
 ];
-const fontMock = {
-  "https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap":
-    "@font-face { font-family: Inter; src: local(Inter); }",
-};
-
 export async function createNextProductionProject(githubOrigin: string) {
   const directory = await mkdtemp(join(tmpdir(), "show-repos-"));
   const removeProject = () => rm(directory, { force: true, recursive: true });
-  const fontMockPath = join(directory, "fonts.cjs");
 
   try {
     for (const file of projectFiles) {
@@ -40,10 +34,6 @@ export async function createNextProductionProject(githubOrigin: string) {
     );
     if (mockSource === source) throw new Error("Could not configure Octokit.");
     await Bun.write(authFile, mockSource);
-    await Bun.write(
-      fontMockPath,
-      `module.exports = ${JSON.stringify(fontMock)};`,
-    );
   } catch (error) {
     await removeProject();
     throw error;
@@ -57,7 +47,6 @@ export async function createNextProductionProject(githubOrigin: string) {
         ...process.env,
         NODE_ENV: "production",
         NEXT_TELEMETRY_DISABLED: "1",
-        NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fontMockPath,
         OCTOKIT_AUTH_TOKEN: "",
       },
       stdout: "pipe",

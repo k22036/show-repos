@@ -1,1 +1,51 @@
 @import "tailwindcss";
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-highlight: var(--highlight);
+  --font-sans:
+    "Hiragino Kaku Gothic ProN", "Noto Sans", "Yu Gothic", Meiryo, system-ui,
+    sans-serif;
+  --font-serif: Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+
+@layer base {
+  :root {
+    --canvas: #faf9f5;
+    --ink: #272824;
+    --muted: #55574e;
+    --line: #d9d8cf;
+    --accent: #315847;
+    --highlight: #dce8dd;
+  }
+
+  html {
+    @apply bg-canvas font-sans text-ink scheme-light;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-serif;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@utility catalog-shell {
+  margin-inline: auto;
+  width: min(64rem, 100% - 2rem);
+
+  @media (width >= 600px) {
+    width: min(64rem, 100% - 3rem);
+  }
+}
