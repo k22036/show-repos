@@ -43,9 +43,10 @@
 
 @utility catalog-shell {
   margin-inline: auto;
-  width: min(64rem, 100% - 2rem);
+  width: calc(100% - 2rem);
+  max-width: 1024px;
 
   @media (width >= 600px) {
-    width: min(64rem, 100% - 3rem);
+    width: calc(100% - 3rem);
   }
 }
