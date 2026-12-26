@@ -1,11 +1,61 @@
-"use server";
+import type { RestEndpointMethodTypes } from "@octokit/rest";
 
 import { octokit } from "./octokit_auth";
 
-export async function getRepos() {
-  return await octokit.rest.repos.listForUser({
+type RepositoryPage =
+  RestEndpointMethodTypes["repos"]["listForUser"]["response"];
+type GitHubRepository = RepositoryPage["data"][number];
+
+const repositoriesPerPage = 100;
+
+export function getRepos() {
+  return octokit.rest.repos.listForUser({
     username: "k22036",
     sort: "updated",
-    per_page: 100,
+    per_page: repositoriesPerPage,
   });
+}
+
+export async function getAllRepos(
+  username: string,
+): Promise<GitHubRepository[]> {
+  const endpoint = octokit.rest.repos.listForUser.endpoint({
+    username,
+    // Updates to existing repositories do not change their page position.
+    sort: "created",
+    direction: "asc",
+    per_page: repositoriesPerPage,
+  });
+  const apiOrigin = new URL(endpoint.url).origin;
+  const repositories = new Map<GitHubRepository["id"], GitHubRepository>();
+  let url: URL | undefined = new URL(endpoint.url);
+
+  // Octokit paginate treats HTTP 409 as an empty final page.
+  while (url) {
+    if (url.origin !== apiOrigin) {
+      throw new Error(
+        "GitHub returned a pagination link outside its API origin.",
+      );
+    }
+
+    const response: Pick<RepositoryPage, "data" | "headers"> =
+      await octokit.request<RepositoryPage["data"]>({
+        method: endpoint.method,
+        headers: endpoint.headers,
+        url: url.href,
+      });
+    const { data, headers } = response;
+    if (!Array.isArray(data)) {
+      throw new Error("GitHub returned an invalid repository list.");
+    }
+
+    for (const repository of data) {
+      if (!repository.private) repositories.set(repository.id, repository);
+    }
+
+    const next = headers.link?.match(/<([^<>]+)>;\s*rel="next"/)?.[1];
+    url = next ? new URL(next, url) : undefined;
+  }
+
+  return [...repositories.values()];
 }
