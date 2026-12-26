@@ -28,7 +28,6 @@ await mock.module("../libs/octokit_auth", () => ({ octokit }));
 
 const { CatalogLoadError, loadCatalog } =
   await import("../libs/catalog/loadCatalog");
-const { getRepos } = await import("../libs/fetch_repos");
 const { getUserData } = await import("../libs/fetch_user");
 
 const environment: Record<string, string | undefined> = process.env;
@@ -501,26 +500,11 @@ describe("loadCatalog GitHub failures", () => {
   });
 });
 
-describe("GitHub fetch helpers", () => {
-  test("getUserData requests the specified profile", async () => {
-    mockProfile();
+test("getUserData requests the specified profile", async () => {
+  mockProfile();
 
-    const { data } = await getUserData(login);
+  const { data } = await getUserData(login);
 
-    expect(data).toMatchObject(profile);
-    expect(githubFetch.mock.calls.map(([url]) => url)).toEqual([profileUrl]);
-  });
-
-  test("getRepos requests the default user's repository list by update time", async () => {
-    const repository = createRepository(1);
-    mockRepositoryPage([repository]);
-
-    const { data } = await getRepos();
-
-    expect(data).toHaveLength(1);
-    expect(data[0]).toMatchObject(repository);
-    expect(githubFetch.mock.calls.map(([url]) => url)).toEqual([
-      "https://api.github.com/users/k22036/repos?sort=updated&per_page=100",
-    ]);
-  });
+  expect(data).toMatchObject(profile);
+  expect(githubFetch.mock.calls.map(([url]) => url)).toEqual([profileUrl]);
 });

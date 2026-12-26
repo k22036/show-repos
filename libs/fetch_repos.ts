@@ -21,23 +21,13 @@ const githubRepositorySchema = z.object({
   default_branch: z.string().optional(),
 });
 
-const repositoriesPerPage = 100;
-
-export function getRepos() {
-  return octokit.rest.repos.listForUser({
-    username: "k22036",
-    sort: "updated",
-    per_page: repositoriesPerPage,
-  });
-}
-
 export async function getAllRepos(username: string): Promise<Repository[]> {
   const endpoint = octokit.rest.repos.listForUser.endpoint({
     username,
     // Updates to existing repositories do not change their page position.
     sort: "created",
     direction: "asc",
-    per_page: repositoriesPerPage,
+    per_page: 100,
   });
   const apiOrigin = new URL(endpoint.url).origin;
   const repositories = new Map<Repository["id"], Repository>();
