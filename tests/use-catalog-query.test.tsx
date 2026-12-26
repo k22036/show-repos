@@ -63,6 +63,19 @@ test("updates the URL without adding history, scrolling, or requesting server da
   });
 });
 
+test("preserves percent escapes in unrelated parameter names", async () => {
+  renderQuery(
+    "?view%252Fmode=compact&view%252Fmode=details&layout%20mode%3F=wide",
+    { ...DEFAULT_CATALOG_QUERY, q: "repo" },
+  );
+  await clickSetQuery();
+
+  const queryString = onUrlUpdate.mock.calls[0]?.[0].queryString;
+  const params = new URLSearchParams(queryString);
+  expect(params.getAll("view%2Fmode")).toEqual(["compact", "details"]);
+  expect(queryString).toContain("&layout mode%3F=wide");
+});
+
 test("clears all catalog keys while retaining the user parameter", async () => {
   renderQuery("?q=repo&language=CSS&fork=only&sort=name&user=octocat");
   await clickSetQuery();
