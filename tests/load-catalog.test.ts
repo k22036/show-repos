@@ -338,7 +338,10 @@ describe("loadCatalog GitHub failures", () => {
     ["visibility", { private: undefined }],
     ["description", { description: { unexpected: true } }],
     ["star count", { stargazers_count: null }],
+    ["fork count", { forks_count: 1.5 }],
+    ["repository ID", { id: Number.MAX_SAFE_INTEGER + 1 }],
     ["update date", { updated_at: "invalid date" }],
+    ["update date type", { updated_at: 1_800_000_000_000 }],
   ] as const)(
     "rejects the whole catalog when a repository has an invalid or missing %s",
     async (_field, invalidMetadata) => {

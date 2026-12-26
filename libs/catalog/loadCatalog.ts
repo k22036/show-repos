@@ -1,8 +1,28 @@
 import { RequestError } from "@octokit/request-error";
+import { z } from "zod";
 
 import { getAllRepos } from "../fetch_repos";
 import { getUserData } from "../fetch_user";
 import type { Catalog, Repository } from "./types";
+
+const githubProfileSchema = z.object({
+  login: z.string(),
+  html_url: z.string(),
+});
+
+const githubRepositorySchema = z.object({
+  id: z.int(),
+  full_name: z.string(),
+  name: z.string(),
+  html_url: z.string(),
+  description: z.string().nullish(),
+  language: z.string().nullish(),
+  updated_at: z.string().pipe(z.coerce.date()),
+  fork: z.boolean(),
+  stargazers_count: z.int(),
+  forks_count: z.int(),
+  default_branch: z.string(),
+});
 
 const errorMessages = {
   not_found: "GitHub user or repositories not found.",
@@ -75,29 +95,7 @@ function normalizeRepository(repository: GitHubRepository): Repository {
     stargazers_count: stars,
     forks_count: forks,
     default_branch: defaultBranch,
-  } = repository;
-
-  if (
-    !Number.isSafeInteger(id) ||
-    typeof fullName !== "string" ||
-    typeof name !== "string" ||
-    typeof url !== "string" ||
-    (description !== null &&
-      description !== undefined &&
-      typeof description !== "string") ||
-    (language !== null &&
-      language !== undefined &&
-      typeof language !== "string") ||
-    typeof updatedAt !== "string" ||
-    typeof fork !== "boolean" ||
-    typeof stars !== "number" ||
-    !Number.isSafeInteger(stars) ||
-    typeof forks !== "number" ||
-    !Number.isSafeInteger(forks) ||
-    typeof defaultBranch !== "string"
-  ) {
-    throw new Error("GitHub omitted or returned invalid repository metadata.");
-  }
+  } = githubRepositorySchema.parse(repository);
 
   return {
     id,
@@ -106,7 +104,7 @@ function normalizeRepository(repository: GitHubRepository): Repository {
     url,
     description: description ?? null,
     language: language ?? null,
-    updatedAt: new Date(updatedAt).toISOString(),
+    updatedAt: updatedAt.toISOString(),
     fork,
     stars,
     forks,
@@ -116,12 +114,9 @@ function normalizeRepository(repository: GitHubRepository): Repository {
 
 async function fetchCatalog(login: string): Promise<Catalog> {
   try {
-    const {
-      data: { login: ownerLogin, html_url: ownerUrl },
-    } = await getUserData(login);
-    if (typeof ownerLogin !== "string" || typeof ownerUrl !== "string") {
-      throw new Error("GitHub omitted or returned invalid profile metadata.");
-    }
+    const { data } = await getUserData(login);
+    const { login: ownerLogin, html_url: ownerUrl } =
+      githubProfileSchema.parse(data);
     const repositories = await getAllRepos(login);
 
     return {
