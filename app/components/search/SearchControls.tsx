@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { DEFAULT_CATALOG_QUERY } from "@/libs/catalog/defaults";
 import type { CatalogQuery, Repository } from "@/libs/catalog/types";
@@ -11,6 +11,7 @@ interface SearchControlsProps {
 
 const fieldClassName =
   "min-h-12 w-full rounded-md border border-muted bg-canvas px-3";
+const slashShortcutStorageKey = "show-repos:slash-shortcut-enabled";
 
 function isComposing(event: KeyboardEvent) {
   // Some browsers report 229 when the key ends an IME composition.
@@ -24,6 +25,9 @@ export function SearchControls({
 }: SearchControlsProps) {
   const searchId = useId();
   const searchInput = useRef<HTMLInputElement>(null);
+  const [slashShortcutEnabled, setSlashShortcutEnabled] = useState<
+    boolean | null
+  >(null);
   const languages = new Set<string>();
   for (const { language } of items) {
     if (language) languages.add(language);
@@ -34,6 +38,18 @@ export function SearchControls({
   );
 
   useEffect(() => {
+    try {
+      setSlashShortcutEnabled(
+        window.localStorage.getItem(slashShortcutStorageKey) !== "false",
+      );
+    } catch {
+      setSlashShortcutEnabled(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!slashShortcutEnabled) return undefined;
+
     function focusSearch(event: KeyboardEvent) {
       if (
         event.key !== "/" ||
@@ -62,7 +78,7 @@ export function SearchControls({
 
     window.addEventListener("keydown", focusSearch);
     return () => window.removeEventListener("keydown", focusSearch);
-  }, []);
+  }, [slashShortcutEnabled]);
 
   return (
     <search
@@ -70,14 +86,36 @@ export function SearchControls({
       className="flex flex-wrap items-end gap-3"
     >
       <div className="grid min-w-0 basis-full gap-1 sm:min-w-48 sm:flex-1">
-        <label htmlFor={searchId}>Search repositories</label>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <label htmlFor={searchId}>Search repositories</label>
+          <label className="flex min-h-6 items-center gap-2 text-sm">
+            <input
+              className="accent-accent"
+              type="checkbox"
+              checked={slashShortcutEnabled ?? true}
+              onChange={(event) => {
+                const enabled = event.currentTarget.checked;
+                setSlashShortcutEnabled(enabled);
+                try {
+                  window.localStorage.setItem(
+                    slashShortcutStorageKey,
+                    String(enabled),
+                  );
+                } catch {
+                  // The setting still applies for this visit.
+                }
+              }}
+            />
+            Enable / shortcut
+          </label>
+        </div>
         <input
           ref={searchInput}
           id={searchId}
           className={`${fieldClassName} placeholder:text-muted`}
           type="search"
           placeholder="Name or description"
-          aria-keyshortcuts="/ Escape"
+          aria-keyshortcuts={slashShortcutEnabled ? "/ Escape" : "Escape"}
           value={query.q}
           onChange={(event) =>
             onChange({ ...query, q: event.currentTarget.value })
