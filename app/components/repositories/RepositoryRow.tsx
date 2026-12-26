@@ -1,9 +1,9 @@
 import type { Repository } from "@/libs/catalog/types";
 
-const dateFormatter = new Intl.DateTimeFormat("ja-JP", {
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
+  month: "short",
+  day: "numeric",
   timeZone: "UTC",
 });
 
@@ -28,19 +28,19 @@ export function RepositoryRow({ repository }: { repository: Repository }) {
         {summary && <p className="mt-1 text-[var(--ink,#272824)]">{summary}</p>}
       </div>
       <div>
-        <span className="sr-only">主な言語：</span>
+        <span className="sr-only">Primary language: </span>
         {language && (
           <span
             className="me-1.5 inline-block size-2 rounded-full bg-[var(--accent,#315847)]"
             aria-hidden="true"
           />
         )}
-        {language || "未設定"}
+        {language || "Not set"}
       </div>
       <div>
-        <span className="sr-only">更新日：</span>
+        <span className="sr-only">Updated: </span>
         {updatedAt === null ? (
-          "不明"
+          "Unknown"
         ) : (
           <time className="whitespace-nowrap tabular-nums" dateTime={updatedAt}>
             {dateFormatter.format(Date.parse(updatedAt))}

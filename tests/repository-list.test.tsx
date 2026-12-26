@@ -24,11 +24,11 @@ test("each row shows the corresponding repository's details in the supplied orde
     ),
     fork: row.includes(">Fork</span>"),
     language: row.match(
-      />主な言語：<\/span>(?:<span\b[^>]*><\/span>)?([^<]+)<\/div>/,
+      />Primary language: <\/span>(?:<span\b[^>]*><\/span>)?([^<]+)<\/div>/,
     )?.[1],
-    updatedAt: row
-      .match(/>更新日：<\/span><time\b[^>]* dateTime="([^"]+)">([^<]+)<\/time>/)
-      ?.slice(1),
+    updatedAt: row.match(
+      />Updated: <\/span><time\b[^>]* dateTime="([^"]+)">/,
+    )?.[1],
   }));
 
   expect(details).toEqual(
@@ -36,23 +36,23 @@ test("each row shows the corresponding repository's details in the supplied orde
       links: [{ url, name }],
       descriptions: description ? [description] : [],
       fork,
-      language: language ?? "未設定",
-      updatedAt: updatedAt
-        ? [updatedAt, updatedAt.slice(0, 10).replace(/-/g, "/")]
-        : undefined,
+      language: language ?? "Not set",
+      updatedAt: updatedAt ?? undefined,
     })),
   );
   expect(html).not.toContain("No description provided");
 });
 
-test("the list formats update dates in UTC near midnight", () => {
+test("the list formats update dates in English and UTC near midnight", () => {
   const [repository] = createCatalogFixture(1).items;
   const boundary = renderToStaticMarkup(
     <RepositoryList
       items={[{ ...repository, updatedAt: "2026-12-15T23:59:59Z" }]}
     />,
   );
-  expect(boundary).toContain('dateTime="2026-12-15T23:59:59Z">2026/12/15');
+  expect(boundary).toContain(
+    'dateTime="2026-12-15T23:59:59Z">Dec 15, 2026</time>',
+  );
 });
 
 test("the list shows an unknown update date when it is unavailable", () => {
@@ -61,7 +61,7 @@ test("the list shows an unknown update date when it is unavailable", () => {
     <RepositoryList items={[{ ...repository, updatedAt: null }]} />,
   );
 
-  expect(html).toContain("更新日：</span>不明");
+  expect(html).toContain("Updated: </span>Unknown");
   expect(html).not.toContain("<time");
 });
 
