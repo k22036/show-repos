@@ -36,7 +36,7 @@ afterEach(async () => {
   }
 });
 
-test("updates the URL without adding history, scrolling, or requesting server data", async () => {
+test("passes shallow routing, history replacement, and no-scroll options to nuqs", async () => {
   const query: CatalogQuery = {
     ...DEFAULT_CATALOG_QUERY,
     q: "日本語 & C++",
