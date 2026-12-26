@@ -9,7 +9,11 @@ test("the site owner's header links to their portfolio and GitHub profile", () =
   const html = renderToStaticMarkup(<SiteHeader owner={owner} />);
 
   expect(html).toContain(`>@${owner.login}</p>`);
-  expect(html).toContain('href="https://k22036.github.io/portfolio/"');
+  expect(html).toContain('aria-label="Profile links"');
+  expect(html).toContain(
+    'href="https://k22036.github.io/portfolio/">Portfolio</a>',
+  );
+  expect(html).toContain(`aria-label="GitHub profile for ${owner.login}"`);
   expect(html).toContain(`href="${owner.url}"`);
 });
 

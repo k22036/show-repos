@@ -11,7 +11,7 @@ export function SiteHeader({ owner }: { owner: CatalogOwner }) {
           @{owner.login}
         </p>
         <nav
-          aria-label="プロフィール関連"
+          aria-label="Profile links"
           className="flex max-w-full shrink-0 flex-wrap gap-1 text-sm font-medium text-accent"
         >
           {owner.login.toLowerCase() === "k22036" && (
@@ -19,11 +19,11 @@ export function SiteHeader({ owner }: { owner: CatalogOwner }) {
               className="flex min-h-12 items-center rounded-full px-3 hover:bg-highlight"
               href="https://k22036.github.io/portfolio/"
             >
-              ポートフォリオ
+              Portfolio
             </a>
           )}
           <a
-            aria-label={`${owner.login} の GitHub プロフィール`}
+            aria-label={`GitHub profile for ${owner.login}`}
             className="flex min-h-12 items-center rounded-full bg-highlight px-3 underline-offset-4 hover:underline"
             href={owner.url}
           >
