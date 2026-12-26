@@ -63,41 +63,69 @@ export async function loadCatalog(login: string): Promise<Catalog> {
 }
 
 function normalizeRepository(repository: GitHubRepository): Repository {
-  const { id, updated_at, stargazers_count, forks_count, default_branch } =
-    repository;
+  const {
+    id,
+    full_name: fullName,
+    name,
+    html_url: url,
+    description,
+    language,
+    updated_at: updatedAt,
+    fork,
+    stargazers_count: stars,
+    forks_count: forks,
+    default_branch: defaultBranch,
+  } = repository;
 
   if (
     !Number.isSafeInteger(id) ||
-    !updated_at ||
-    stargazers_count === undefined ||
-    forks_count === undefined ||
-    default_branch === undefined
+    typeof fullName !== "string" ||
+    typeof name !== "string" ||
+    typeof url !== "string" ||
+    (description !== null &&
+      description !== undefined &&
+      typeof description !== "string") ||
+    (language !== null &&
+      language !== undefined &&
+      typeof language !== "string") ||
+    typeof updatedAt !== "string" ||
+    typeof fork !== "boolean" ||
+    typeof stars !== "number" ||
+    !Number.isSafeInteger(stars) ||
+    typeof forks !== "number" ||
+    !Number.isSafeInteger(forks) ||
+    typeof defaultBranch !== "string"
   ) {
     throw new Error("GitHub omitted or returned invalid repository metadata.");
   }
 
   return {
     id,
-    fullName: repository.full_name,
-    name: repository.name,
-    url: repository.html_url,
-    description: repository.description ?? null,
-    language: repository.language ?? null,
-    updatedAt: new Date(updated_at).toISOString(),
-    fork: repository.fork,
-    stars: stargazers_count,
-    forks: forks_count,
-    defaultBranch: default_branch,
+    fullName,
+    name,
+    url,
+    description: description ?? null,
+    language: language ?? null,
+    updatedAt: new Date(updatedAt).toISOString(),
+    fork,
+    stars,
+    forks,
+    defaultBranch,
   };
 }
 
 async function fetchCatalog(login: string): Promise<Catalog> {
   try {
-    const { data: user } = await getUserData(login);
+    const {
+      data: { login: ownerLogin, html_url: ownerUrl },
+    } = await getUserData(login);
+    if (typeof ownerLogin !== "string" || typeof ownerUrl !== "string") {
+      throw new Error("GitHub omitted or returned invalid profile metadata.");
+    }
     const repositories = await getAllRepos(login);
 
     return {
-      owner: { login: user.login, url: user.html_url },
+      owner: { login: ownerLogin, url: ownerUrl },
       items: repositories.map(normalizeRepository),
     };
   } catch (error) {

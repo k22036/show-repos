@@ -57,6 +57,9 @@ export async function getAllRepos(
     }
 
     for (const repository of data) {
+      if (typeof repository.private !== "boolean") {
+        throw new Error("GitHub returned invalid repository visibility.");
+      }
       if (!repository.private) repositories.set(repository.id, repository);
     }
 

@@ -318,6 +318,41 @@ test.each(["production", "test"] as const)(
 );
 
 describe("loadCatalog GitHub failures", () => {
+  test.each(["login", "html_url"] as const)(
+    "rejects a profile without %s before fetching repositories",
+    async (field) => {
+      githubFetch.mockResolvedValueOnce(
+        Response.json({ ...profile, [field]: undefined }),
+      );
+
+      await expect(loadCatalog(login)).rejects.toMatchObject({
+        code: "request_failed",
+      });
+      expect(githubFetch).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test.each([
+    ["name", { name: undefined }],
+    ["URL", { html_url: undefined }],
+    ["visibility", { private: undefined }],
+    ["description", { description: { unexpected: true } }],
+    ["star count", { stargazers_count: null }],
+    ["update date", { updated_at: "invalid date" }],
+  ] as const)(
+    "rejects the whole catalog when a repository has an invalid or missing %s",
+    async (_field, invalidMetadata) => {
+      mockProfile();
+      mockRepositoryPage([createRepository(1)], 2);
+      mockRepositoryPage([{ ...createRepository(2), ...invalidMetadata }]);
+
+      await expect(loadCatalog(login)).rejects.toMatchObject({
+        code: "request_failed",
+      });
+      expect(githubFetch).toHaveBeenCalledTimes(3);
+    },
+  );
+
   test.each([409, 503])(
     "rejects the whole catalog when a later page returns HTTP %i",
     async (status) => {
