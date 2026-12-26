@@ -384,6 +384,23 @@ describe("loadCatalog GitHub failures", () => {
     },
   );
 
+  test("rejects a pagination cycle before requesting a page again", async () => {
+    mockProfile();
+    mockRepositoryPage([createRepository(1)], 2);
+    mockRepositoryPage([createRepository(2)], 3);
+    mockRepositoryPage([createRepository(3)], 2);
+
+    await expect(loadCatalog(login)).rejects.toThrow(
+      new CatalogLoadError("request_failed"),
+    );
+    expect(githubFetch.mock.calls.map(([url]) => url)).toEqual([
+      profileUrl,
+      `${reposUrl}?sort=created&direction=asc&per_page=100`,
+      repositoryPageUrl(2),
+      repositoryPageUrl(3),
+    ]);
+  });
+
   test("does not follow a pagination link to a different origin", async () => {
     mockProfile();
     githubFetch.mockResolvedValueOnce(

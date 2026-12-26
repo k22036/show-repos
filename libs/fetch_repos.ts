@@ -28,6 +28,7 @@ export async function getAllRepos(
   });
   const apiOrigin = new URL(endpoint.url).origin;
   const repositories = new Map<GitHubRepository["id"], GitHubRepository>();
+  const visitedPages = new Set<string>();
   let url: URL | undefined = new URL(endpoint.url);
 
   // Octokit paginate treats HTTP 409 as an empty final page.
@@ -37,12 +38,18 @@ export async function getAllRepos(
         "GitHub returned a pagination link outside its API origin.",
       );
     }
+    url.hash = "";
+    const pageUrl = url.href;
+    if (visitedPages.has(pageUrl)) {
+      throw new Error("GitHub returned a repeated pagination link.");
+    }
+    visitedPages.add(pageUrl);
 
     const response: Pick<RepositoryPage, "data" | "headers"> =
       await octokit.request<RepositoryPage["data"]>({
         method: endpoint.method,
         headers: endpoint.headers,
-        url: url.href,
+        url: pageUrl,
       });
     const { data, headers } = response;
     if (!Array.isArray(data)) {
