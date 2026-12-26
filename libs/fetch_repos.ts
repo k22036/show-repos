@@ -1,10 +1,25 @@
 import type { RestEndpointMethodTypes } from "@octokit/rest";
+import { z } from "zod";
 
+import type { Repository } from "./catalog/types";
 import { octokit } from "./octokit_auth";
 
 type RepositoryPage =
   RestEndpointMethodTypes["repos"]["listForUser"]["response"];
-type GitHubRepository = RepositoryPage["data"][number];
+
+const githubRepositorySchema = z.object({
+  id: z.int(),
+  full_name: z.string(),
+  name: z.string(),
+  html_url: z.string(),
+  description: z.string().nullish(),
+  language: z.string().nullish(),
+  updated_at: z.string().pipe(z.coerce.date()).nullish(),
+  fork: z.boolean(),
+  stargazers_count: z.int().optional(),
+  forks_count: z.int().optional(),
+  default_branch: z.string().optional(),
+});
 
 const repositoriesPerPage = 100;
 
@@ -16,9 +31,7 @@ export function getRepos() {
   });
 }
 
-export async function getAllRepos(
-  username: string,
-): Promise<GitHubRepository[]> {
+export async function getAllRepos(username: string): Promise<Repository[]> {
   const endpoint = octokit.rest.repos.listForUser.endpoint({
     username,
     // Updates to existing repositories do not change their page position.
@@ -27,7 +40,7 @@ export async function getAllRepos(
     per_page: repositoriesPerPage,
   });
   const apiOrigin = new URL(endpoint.url).origin;
-  const repositories = new Map<GitHubRepository["id"], GitHubRepository>();
+  const repositories = new Map<Repository["id"], Repository>();
   const visitedPages = new Set<string>();
   let url: URL | undefined = new URL(endpoint.url);
 
@@ -60,7 +73,10 @@ export async function getAllRepos(
       if (typeof repository.private !== "boolean") {
         throw new Error("GitHub returned invalid repository visibility.");
       }
-      if (!repository.private) repositories.set(repository.id, repository);
+      if (!repository.private) {
+        const item = normalizeRepository(repository);
+        repositories.set(item.id, item);
+      }
     }
 
     const next = headers.link?.match(/<([^<>]+)>;\s*rel="next"/)?.[1];
@@ -68,4 +84,34 @@ export async function getAllRepos(
   }
 
   return [...repositories.values()];
+}
+
+function normalizeRepository(repository: unknown): Repository {
+  const {
+    id,
+    full_name: fullName,
+    name,
+    html_url: url,
+    description,
+    language,
+    updated_at: updatedAt,
+    fork,
+    stargazers_count: stars,
+    forks_count: forks,
+    default_branch: defaultBranch,
+  } = githubRepositorySchema.parse(repository);
+
+  return {
+    id,
+    fullName,
+    name,
+    url,
+    description: description ?? null,
+    language: language ?? null,
+    updatedAt: updatedAt?.toISOString() ?? null,
+    fork,
+    stars: stars ?? null,
+    forks: forks ?? null,
+    defaultBranch: defaultBranch ?? null,
+  };
 }

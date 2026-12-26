@@ -3,25 +3,11 @@ import { z } from "zod";
 
 import { getAllRepos } from "../fetch_repos";
 import { getUserData } from "../fetch_user";
-import type { Catalog, Repository } from "./types";
+import type { Catalog } from "./types";
 
 const githubProfileSchema = z.object({
   login: z.string(),
   html_url: z.string(),
-});
-
-const githubRepositorySchema = z.object({
-  id: z.int(),
-  full_name: z.string(),
-  name: z.string(),
-  html_url: z.string(),
-  description: z.string().nullish(),
-  language: z.string().nullish(),
-  updated_at: z.string().pipe(z.coerce.date()).nullish(),
-  fork: z.boolean(),
-  stargazers_count: z.int().optional(),
-  forks_count: z.int().optional(),
-  default_branch: z.string().optional(),
 });
 
 const errorMessages = {
@@ -36,8 +22,6 @@ export class CatalogLoadError extends Error {
     this.name = "CatalogLoadError";
   }
 }
-
-type GitHubRepository = Awaited<ReturnType<typeof getAllRepos>>[number];
 
 const catalogTtlMs = 15 * 60 * 1_000;
 const maxCachedCatalogs = 32;
@@ -82,46 +66,16 @@ export async function loadCatalog(login: string): Promise<Catalog> {
   }
 }
 
-function normalizeRepository(repository: GitHubRepository): Repository {
-  const {
-    id,
-    full_name: fullName,
-    name,
-    html_url: url,
-    description,
-    language,
-    updated_at: updatedAt,
-    fork,
-    stargazers_count: stars,
-    forks_count: forks,
-    default_branch: defaultBranch,
-  } = githubRepositorySchema.parse(repository);
-
-  return {
-    id,
-    fullName,
-    name,
-    url,
-    description: description ?? null,
-    language: language ?? null,
-    updatedAt: updatedAt?.toISOString() ?? null,
-    fork,
-    stars: stars ?? null,
-    forks: forks ?? null,
-    defaultBranch: defaultBranch ?? null,
-  };
-}
-
 async function fetchCatalog(login: string): Promise<Catalog> {
   try {
     const { data } = await getUserData(login);
     const { login: ownerLogin, html_url: ownerUrl } =
       githubProfileSchema.parse(data);
-    const repositories = await getAllRepos(login);
+    const items = await getAllRepos(login);
 
     return {
       owner: { login: ownerLogin, url: ownerUrl },
-      items: repositories.map(normalizeRepository),
+      items,
     };
   } catch (error) {
     if (error instanceof RequestError) {

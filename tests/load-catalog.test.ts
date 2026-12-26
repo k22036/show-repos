@@ -130,7 +130,11 @@ describe("loadCatalog repository data", () => {
     const privateRepository = { ...createRepository(3), private: true };
     mockProfile();
     mockRepositoryPage([first], 2);
-    mockRepositoryPage([first, second, privateRepository]);
+    mockRepositoryPage([
+      { ...first, stargazers_count: 8 },
+      second,
+      privateRepository,
+    ]);
 
     const catalog = await loadCatalog(login);
 
@@ -145,7 +149,7 @@ describe("loadCatalog repository data", () => {
           description: null,
           language: null,
           fork: true,
-          stars: 7,
+          stars: 8,
           forks: 0,
           updatedAt: "2026-12-15T23:00:00.000Z",
           defaultBranch: "trunk",
@@ -392,6 +396,18 @@ describe("loadCatalog GitHub failures", () => {
       expect(githubFetch).toHaveBeenCalledTimes(3);
     },
   );
+
+  test("rejects an invalid repository before a later page can replace it", async () => {
+    const repository = createRepository(1);
+    mockProfile();
+    mockRepositoryPage([{ ...repository, forks_count: 1.5 }], 2);
+    mockRepositoryPage([repository]);
+
+    await expect(loadCatalog(login)).rejects.toMatchObject({
+      code: "request_failed",
+    });
+    expect(githubFetch).toHaveBeenCalledTimes(2);
+  });
 
   test.each<{
     scenario: string;
