@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { SiteHeader } from "../app/components/header/SiteHeader";
-import { createCatalogFixture } from "./fixtures/catalog";
 
 test("the site owner's header links to their portfolio and GitHub profile", () => {
   const owner = { login: "K22036", url: "https://github.com/k22036" };
@@ -15,7 +14,10 @@ test("the site owner's header links to their portfolio and GitHub profile", () =
 });
 
 test("another owner's header links only to the supplied GitHub profile", () => {
-  const { owner } = createCatalogFixture(0);
+  const owner = {
+    login: "catalog-fixture",
+    url: "https://github.com/catalog-fixture/",
+  };
   const html = renderToStaticMarkup(<SiteHeader owner={owner} />);
 
   expect(html).toContain(`>@${owner.login}</p>`);
