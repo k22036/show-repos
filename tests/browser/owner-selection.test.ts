@@ -71,10 +71,12 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       await catalog.repository("k22036-repo").waitFor();
       expect(await returnLink.count()).toBe(0);
 
-      await catalog.selectOwner("K22036");
+      const beforeDefaultSelection = github.requests.length;
+      await catalog.selectOwner(" K22036 ");
       await catalog.repository("k22036-repo").waitFor();
-      expect(new URL(page.url()).searchParams.get("user")).toBe("K22036");
+      expect(new URL(page.url()).searchParams.get("user")).toBe(" K22036 ");
       expect(await returnLink.count()).toBe(0);
+      expect(github.requests).toHaveLength(beforeDefaultSelection);
 
       await catalog.selectOwner("other");
       await catalog.repository("other-repo").waitFor();
