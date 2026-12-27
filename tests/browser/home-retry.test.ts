@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
 
 import { createNextProductionProject } from "../fixtures/next-production";
+import { CatalogPage } from "./CatalogPage";
 
 const profilePath = `/users/${DEFAULT_CATALOG_OWNER.login}`;
 const repositoriesPath = `${profilePath}/repos`;
@@ -21,21 +22,20 @@ test.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
     await project.build();
     await using server = project.start();
     const page = await browser.newPage();
+    const catalog = new CatalogPage(page);
     page.setDefaultTimeout(10_000);
     await page.goto(await server.waitForUrl());
 
-    const error = page.getByRole("alert").filter({
+    const error = catalog.error.filter({
       hasText: "Could not load repositories",
     });
     await error.waitFor();
     expect(github.requests).toEqual([profilePath]);
 
     github.recover();
-    await page.getByRole("button", { name: "Try again" }).click();
+    await catalog.retry();
 
-    await page
-      .getByRole("link", { name: repositoryName, exact: true })
-      .waitFor();
+    await catalog.repository(repositoryName).waitFor();
     await error.waitFor({ state: "hidden" });
     expect(github.requests).toEqual([
       profilePath,

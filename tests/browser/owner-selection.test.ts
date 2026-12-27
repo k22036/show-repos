@@ -11,6 +11,7 @@ import {
 import { type Browser, chromium, type Page } from "playwright";
 
 import { createNextProductionProject } from "../fixtures/next-production";
+import { CatalogPage } from "./CatalogPage";
 
 describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
   "owner selection",
@@ -21,6 +22,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
     let server: ReturnType<NonNullable<typeof project>["start"]> | undefined;
     let browser: Browser | undefined;
     let page: Page;
+    let catalog: CatalogPage;
     let base: string;
 
     beforeAll(async () => {
@@ -42,6 +44,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
     beforeEach(async () => {
       if (!browser) throw new Error("Browser was not started.");
       page = await browser.newPage();
+      catalog = new CatalogPage(page);
     });
 
     afterEach(async () => {
@@ -50,33 +53,27 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
 
     test("switches owners and restores URL filters through browser history", async () => {
       await page.goto(`${base}/?q=k22036`);
-      await page.getByRole("link", { name: "k22036-repo" }).waitFor();
-      await page.getByLabel("GitHub username").fill("other");
-      await page.getByRole("button", { name: "View repositories" }).click();
-      await page.getByRole("link", { name: "other-repo" }).waitFor();
+      await catalog.repository("k22036-repo").waitFor();
+      await catalog.selectOwner("other");
+      await catalog.repository("other-repo").waitFor();
       expect(new URL(page.url()).search).toBe("?user=other");
-      expect(await page.getByRole("link", { name: "Portfolio" }).count()).toBe(
-        0,
-      );
+      expect(await catalog.portfolioLink.count()).toBe(0);
       await page.goBack();
-      await page.getByRole("link", { name: "k22036-repo" }).waitFor();
+      await catalog.repository("k22036-repo").waitFor();
       expect(new URL(page.url()).searchParams.get("q")).toBe("k22036");
       await page.goForward();
-      await page.getByRole("link", { name: "other-repo" }).waitFor();
+      await catalog.repository("other-repo").waitFor();
     });
 
     test("does not request GitHub while typing or for an invalid login", async () => {
       await page.goto(base);
-      await page.getByRole("link", { name: "k22036-repo" }).waitFor();
+      await catalog.repository("k22036-repo").waitFor();
       const beforeTyping = github.requests.length;
-      await page.getByLabel("GitHub username").fill("other");
+      await catalog.ownerInput.fill("other");
       expect(github.requests).toHaveLength(beforeTyping);
 
       await page.goto(`${base}/?user=invalid%2Fname`);
-      await page
-        .getByRole("alert")
-        .getByText("Enter a valid GitHub username.")
-        .waitFor();
+      await catalog.error.getByText("Enter a valid GitHub username.").waitFor();
       expect(github.requests).toHaveLength(beforeTyping);
     });
 
@@ -100,12 +97,9 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       "displays $name and offers a return to the default user",
       async ({ login, message }) => {
         await page.goto(`${base}/?user=${login}`);
-        await page
-          .getByRole("alert")
-          .getByText(message, { exact: true })
-          .waitFor();
-        await page.getByRole("link", { name: "Back to k22036" }).click();
-        await page.getByRole("link", { name: "k22036-repo" }).waitFor();
+        await catalog.error.getByText(message, { exact: true }).waitFor();
+        await catalog.returnToDefaultOwner();
+        await catalog.repository("k22036-repo").waitFor();
       },
     );
 
