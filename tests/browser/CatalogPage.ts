@@ -11,6 +11,10 @@ export class CatalogPage {
     return this.page.getByRole("link", { name: "Portfolio" });
   }
 
+  get returnLink() {
+    return this.page.getByRole("link", { name: "Back to k22036" });
+  }
+
   get error() {
     return this.page.getByRole("alert");
   }
@@ -25,7 +29,7 @@ export class CatalogPage {
   }
 
   async returnToDefaultOwner() {
-    await this.page.getByRole("link", { name: "Back to k22036" }).click();
+    await this.returnLink.click();
   }
 
   async retry() {

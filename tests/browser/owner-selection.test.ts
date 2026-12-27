@@ -66,7 +66,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
     });
 
     test("only offers a return link when viewing another user", async () => {
-      const returnLink = page.getByRole("link", { name: "Back to k22036" });
+      const { returnLink } = catalog;
       await page.goto(base);
       await catalog.repository("k22036-repo").waitFor();
       expect(await returnLink.count()).toBe(0);
