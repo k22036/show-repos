@@ -98,6 +98,21 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       expect(github.requests).toHaveLength(beforeTyping);
     });
 
+    test("shows the empty username message after submitting a blank form", async () => {
+      await page.goto(base);
+      await catalog.repository("k22036-repo").waitFor();
+      const beforeSubmit = github.requests.length;
+
+      await catalog.selectOwner("");
+      await catalog.error
+        .getByText("Enter a GitHub username.", { exact: true })
+        .waitFor();
+      expect(github.requests).toHaveLength(beforeSubmit);
+
+      await catalog.returnToDefaultOwner();
+      await catalog.repository("k22036-repo").waitFor();
+    });
+
     test.each([
       {
         name: "an empty username",

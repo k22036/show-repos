@@ -17,7 +17,6 @@ export function OwnerSelector({ login }: { login: string }) {
           name="user"
           type="text"
           defaultValue={login}
-          required
           maxLength={255}
           autoComplete="off"
           className="min-h-12 min-w-0 grow rounded-lg border border-line bg-canvas px-4"
