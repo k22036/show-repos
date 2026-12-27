@@ -40,7 +40,7 @@ export function SearchControls({
     <div
       role="search"
       aria-label="Repositories"
-      className="grid grid-cols-2 items-end gap-3 rounded-xl border border-line bg-highlight/30 p-3 text-sm font-medium min-[600px]:grid-cols-4 min-[600px]:p-4 min-[900px]:grid-cols-[minmax(0,1fr)_9rem_9rem_10rem_auto]"
+      className="grid grid-cols-2 items-end gap-3 rounded-xl border border-line bg-highlight/30 p-3 text-sm font-medium min-[600px]:p-4 min-[768px]:grid-cols-4 min-[900px]:grid-cols-[minmax(0,1fr)_11rem_9rem_10rem_auto]"
     >
       <div className="col-span-full grid min-w-0 gap-1 min-[900px]:col-span-1">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -82,7 +82,7 @@ export function SearchControls({
           }}
         />
       </div>
-      <label className="grid min-w-0 gap-1">
+      <label className="col-span-full grid min-w-0 gap-1 min-[400px]:col-span-1">
         Language
         <select
           className={fieldClassName}
@@ -133,7 +133,7 @@ export function SearchControls({
         </select>
       </label>
       <button
-        className="min-h-12 justify-self-end rounded-full px-4 text-accent hover:bg-highlight"
+        className="-col-end-1 min-h-12 justify-self-end rounded-full px-4 text-accent hover:bg-highlight"
         type="button"
         onClick={() => onChange({ ...DEFAULT_CATALOG_QUERY })}
       >
