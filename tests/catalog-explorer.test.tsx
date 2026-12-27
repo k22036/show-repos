@@ -118,6 +118,56 @@ test("applies URL sort and fork settings when displaying repositories beyond the
   expect(repositoryNames()).not.toContain("archive-fork");
 });
 
+test("restores and updates the slash shortcut preference and skips IME composition", () => {
+  const storageKey = "show-repos:slash-shortcut-enabled";
+  window.localStorage.setItem(storageKey, "false");
+  const { items } = createCatalogFixture();
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter>
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+
+  const search = container.querySelector('input[type="search"]');
+  const shortcut = container.querySelector<HTMLInputElement>(
+    'input[type="checkbox"]',
+  );
+  const clearAll = container.querySelector("button");
+  if (!search || !shortcut || !clearAll)
+    throw new Error("Missing search controls.");
+
+  const pressSlash = (init?: KeyboardEventInit) =>
+    clearAll.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "/",
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      }),
+    );
+
+  clearAll.focus();
+  expect(shortcut.checked).toBe(false);
+  expect(pressSlash()).toBe(true);
+  expect(document.activeElement).toBe(clearAll);
+
+  act(() => shortcut.click());
+  expect(window.localStorage.getItem(storageKey)).toBe("true");
+  expect(pressSlash({ isComposing: true })).toBe(true);
+  expect(pressSlash({ keyCode: 229 })).toBe(true);
+  expect(document.activeElement).toBe(clearAll);
+  expect(pressSlash()).toBe(false);
+  expect(document.activeElement).toBe(search);
+
+  act(() => shortcut.click());
+  clearAll.focus();
+  expect(window.localStorage.getItem(storageKey)).toBe("false");
+  expect(pressSlash()).toBe(true);
+  expect(document.activeElement).toBe(clearAll);
+});
+
 function resultCount() {
   return container.querySelector('[role="status"]')?.textContent;
 }

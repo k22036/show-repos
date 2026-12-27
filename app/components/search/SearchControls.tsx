@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 
 import { DEFAULT_CATALOG_QUERY } from "@/libs/catalog/defaults";
 import type { CatalogQuery, Repository } from "@/libs/catalog/types";
+
+import { isComposing, useSearchShortcut } from "./useSearchShortcut";
 
 interface SearchControlsProps {
   items: readonly Repository[];
@@ -11,22 +13,6 @@ interface SearchControlsProps {
 
 const fieldClassName =
   "min-h-12 w-full rounded-lg border border-muted bg-canvas px-2 text-sm text-ink";
-const slashShortcutStorageKey = "show-repos:slash-shortcut-enabled";
-
-function isComposing(event: KeyboardEvent) {
-  // Some browsers report 229 when the key ends an IME composition.
-  return event.isComposing || event.keyCode === 229;
-}
-
-function isEditableTarget(target: EventTarget) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.matches(
-        'input, textarea, select, [role="textbox"], [role="combobox"]',
-      ))
-  );
-}
 
 export function SearchControls({
   items,
@@ -34,10 +20,8 @@ export function SearchControls({
   onChange,
 }: SearchControlsProps) {
   const searchId = useId();
-  const searchInput = useRef<HTMLInputElement>(null);
-  const [slashShortcutEnabled, setSlashShortcutEnabled] = useState<
-    boolean | null
-  >(null);
+  const { searchInput, slashShortcutEnabled, updateSlashShortcut } =
+    useSearchShortcut();
   const languages = new Set<string>();
   for (const { language } of items) {
     if (language) languages.add(language);
@@ -46,40 +30,6 @@ export function SearchControls({
   const languageOptions = [...languages].toSorted((a, b) =>
     a.localeCompare(b, "en"),
   );
-
-  useEffect(() => {
-    try {
-      setSlashShortcutEnabled(
-        window.localStorage.getItem(slashShortcutStorageKey) !== "false",
-      );
-    } catch {
-      setSlashShortcutEnabled(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!slashShortcutEnabled) return undefined;
-
-    function focusSearch(event: KeyboardEvent) {
-      if (
-        event.key !== "/" ||
-        event.defaultPrevented ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        isComposing(event) ||
-        event.composedPath().some(isEditableTarget)
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      searchInput.current?.focus();
-    }
-
-    window.addEventListener("keydown", focusSearch);
-    return () => window.removeEventListener("keydown", focusSearch);
-  }, [slashShortcutEnabled]);
 
   return (
     <div
@@ -95,18 +45,9 @@ export function SearchControls({
               className="accent-accent"
               type="checkbox"
               checked={slashShortcutEnabled ?? true}
-              onChange={(event) => {
-                const enabled = event.currentTarget.checked;
-                setSlashShortcutEnabled(enabled);
-                try {
-                  window.localStorage.setItem(
-                    slashShortcutStorageKey,
-                    String(enabled),
-                  );
-                } catch {
-                  // The setting still applies for this visit.
-                }
-              }}
+              onChange={(event) =>
+                updateSlashShortcut(event.currentTarget.checked)
+              }
             />
             Enable / shortcut
           </label>
