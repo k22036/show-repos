@@ -14,6 +14,18 @@ interface SearchControlsProps {
 const fieldClassName =
   "min-h-12 w-full rounded-lg border border-muted bg-canvas px-2 text-sm text-ink";
 
+function getLanguageOptions(
+  items: readonly Repository[],
+  selectedLanguage: string,
+) {
+  const languages = new Set<string>();
+  for (const { language } of items) {
+    if (language) languages.add(language);
+  }
+  if (selectedLanguage) languages.add(selectedLanguage);
+  return [...languages].toSorted((a, b) => a.localeCompare(b, "en"));
+}
+
 export function SearchControls({
   items,
   query,
@@ -22,14 +34,7 @@ export function SearchControls({
   const searchId = useId();
   const { searchInput, slashShortcutEnabled, updateSlashShortcut } =
     useSearchShortcut();
-  const languages = new Set<string>();
-  for (const { language } of items) {
-    if (language) languages.add(language);
-  }
-  if (query.language) languages.add(query.language);
-  const languageOptions = [...languages].toSorted((a, b) =>
-    a.localeCompare(b, "en"),
-  );
+  const languageOptions = getLanguageOptions(items, query.language);
 
   return (
     <div

@@ -118,6 +118,21 @@ test("applies URL sort and fork settings when displaying repositories beyond the
   expect(repositoryNames()).not.toContain("archive-fork");
 });
 
+test("keeps a language selected from the URL even when no repository uses it", () => {
+  const { items } = createCatalogFixture();
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter searchParams={{ language: "Visual Basic" }}>
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+
+  const language = container.querySelector("select");
+  expect(language?.selectedOptions[0]?.textContent).toBe("Visual Basic");
+  expect(resultCount()).toBe("0 results");
+});
+
 test("restores and updates the slash shortcut preference and skips IME composition", () => {
   const storageKey = "show-repos:slash-shortcut-enabled";
   window.localStorage.setItem(storageKey, "false");
