@@ -76,6 +76,52 @@ test("keeps a repository link focused when the initial URL search resolves", asy
   expect(document.activeElement).toBe(link);
 });
 
+test("typing a search updates the repository results and the URL query", async () => {
+  const { owner, items } = createCatalogFixture();
+  let lastSearchParams: URLSearchParams | undefined;
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter
+        hasMemory
+        searchParams={{ user: owner.login }}
+        onUrlUpdate={({ searchParams }) => {
+          lastSearchParams = searchParams;
+        }}
+      >
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+
+  const search = container.querySelector<HTMLInputElement>(
+    'input[type="search"]',
+  );
+  if (!search) throw new Error("Missing search input.");
+  expect(search.value).toBe("");
+  expect(repositoryNames()).toHaveLength(items.length);
+
+  // The native setter mimics typing without updating React's value tracker.
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set?.bind(search);
+  if (!setValue) throw new Error("Missing native input value setter.");
+
+  await act(async () => {
+    search.focus();
+    setValue("教室");
+    search.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    // React's input-event fallback also checks the focused field on keyup.
+    search.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+    await expect.poll(() => lastSearchParams?.get("q")).toBe("教室");
+  });
+
+  expect(search.value).toBe("教室");
+  expect(lastSearchParams?.get("user")).toBe(owner.login);
+  expect(resultCount()).toBe("1 result");
+  expect(repositoryNames()).toEqual(["catalog-search"]);
+});
+
 test("restores a search from the URL, removes an individual filter, and clears all filters", async () => {
   const catalog = createCatalogFixture(105);
   let lastSearchParams: URLSearchParams | undefined;
