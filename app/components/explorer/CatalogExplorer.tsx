@@ -8,10 +8,12 @@ import { selectRepositories } from "@/libs/catalog/selectRepositories";
 import type { CatalogQuery, Repository } from "@/libs/catalog/types";
 
 import { SearchControls } from "../search/SearchControls";
+import { RepositoryStatistics } from "../statistics/RepositoryStatistics";
 import { CatalogResults } from "./CatalogResults";
 
 export function CatalogExplorer({ items }: { items: readonly Repository[] }) {
   const [query, setQuery] = useState(DEFAULT_CATALOG_QUERY);
+  const results = selectRepositories(items, query);
 
   return (
     <div className="space-y-6">
@@ -19,7 +21,8 @@ export function CatalogExplorer({ items }: { items: readonly Repository[] }) {
       <Suspense>
         <CatalogSearch items={items} onQueryChange={setQuery} />
       </Suspense>
-      <CatalogResults items={selectRepositories(items, query)} />
+      <RepositoryStatistics items={results} />
+      <CatalogResults items={results} />
     </div>
   );
 }

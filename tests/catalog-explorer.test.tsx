@@ -165,9 +165,10 @@ test("restores a search from the URL, removes an individual filter, and clears a
   await selectLanguage("Swift");
   expect(lastSearchParams?.get("language")).toBe("Swift");
   expect(resultCount()).toBe("0 results");
-  expect(container.querySelector("h2")?.textContent).toBe(
-    "No matching repositories",
-  );
+  expect(
+    container.querySelector('[aria-label="Repository results"] h2')
+      ?.textContent,
+  ).toBe("No matching repositories");
   expect(container.textContent).toContain("105 repositories in total");
 
   await selectLanguage("");
@@ -185,6 +186,62 @@ test("restores a search from the URL, removes an individual filter, and clears a
   expect(resultCount()).toBe("105 results");
   expect(repositoryNames()).toHaveLength(105);
   expect(repositoryNames()[0]).toBe("catalog-search");
+});
+
+test("updates open statistics with the search, language, and fork filters", () => {
+  const { items } = createCatalogFixture();
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter hasMemory>
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+  const details = container.querySelector("details");
+  const language = container.querySelectorAll("select")[0];
+  const fork = container.querySelectorAll("select")[1];
+  const search = container.querySelector<HTMLInputElement>(
+    'input[type="search"]',
+  );
+  if (!details || !language || !fork || !search)
+    throw new Error("Missing controls.");
+  details.open = true;
+  expect(details.textContent).toContain("Based on 6 matching repositories.");
+  expect(details.textContent).toContain("No primary language2");
+
+  act(() => {
+    language.value = "Python";
+    language.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(details.textContent).toContain("Based on 1 matching repository.");
+  expect(details.textContent).toContain("Python1");
+  expect(details.textContent).toContain("Repositories that are forks1");
+
+  act(() => {
+    fork.value = "exclude";
+    fork.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(details.open).toBe(true);
+  expect(details.textContent).toContain("Based on 0 matching repositories.");
+  expect(details.textContent).toContain("No repositories to summarize.");
+
+  act(() => {
+    language.value = "";
+    language.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set?.bind(search);
+  if (!setValue) throw new Error("Missing native input value setter.");
+  act(() => {
+    search.focus();
+    setValue("教室");
+    search.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    search.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+  });
+  expect(details.textContent).toContain("Based on 1 matching repository.");
+  expect(details.textContent).toContain("TypeScript1");
 });
 
 test("applies URL sort and fork settings when displaying repositories beyond the first 100", () => {
