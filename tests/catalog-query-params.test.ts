@@ -37,6 +37,20 @@ test("preserves percent escapes in unrelated parameter names when serializing an
 });
 
 test.each([
+  ["view%09mode", "view\tmode"],
+  ["view%0Amode", "view\nmode"],
+  ["view%0Dmode", "view\rmode"],
+])("preserves the parameter name %s in a parsed URL", (encodedKey, key) => {
+  const search = serializeQuery(`?${encodedKey}=compact&viewmode=wide`, {
+    q: "repo",
+  });
+
+  const { searchParams } = new URL(search, "https://example.test/");
+  expect(searchParams.get(key)).toBe("compact");
+  expect(searchParams.getAll("viewmode")).toEqual(["wide"]);
+});
+
+test.each([
   ["fork=invalid&sort=name", { sort: "name" }],
   ["fork=only&sort=invalid", { fork: "only" }],
 ] satisfies [string, Partial<CatalogQuery>][])(

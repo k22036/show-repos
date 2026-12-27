@@ -76,6 +76,29 @@ test("preserves percent escapes in unrelated parameter names", async () => {
   expect(queryString).toContain("&layout mode%3F=wide");
 });
 
+test.each([
+  ["view%09mode", "view\tmode"],
+  ["view%0Amode", "view\nmode"],
+  ["view%0Dmode", "view\rmode"],
+])(
+  "keeps the parameter name %s when parsing the updated URL",
+  async (encodedKey, key) => {
+    renderQuery(`?${encodedKey}=compact&viewmode=wide`, {
+      ...DEFAULT_CATALOG_QUERY,
+      q: "repo",
+    });
+    await clickSetQuery();
+
+    const queryString = onUrlUpdate.mock.calls[0]?.[0].queryString;
+    const { searchParams } = new URL(
+      queryString ?? "",
+      "https://example.test/",
+    );
+    expect(searchParams.get(key)).toBe("compact");
+    expect(searchParams.getAll("viewmode")).toEqual(["wide"]);
+  },
+);
+
 test("clears all catalog keys while retaining the user parameter", async () => {
   renderQuery("?q=repo&language=CSS&fork=only&sort=name&user=octocat");
   await clickSetQuery();
