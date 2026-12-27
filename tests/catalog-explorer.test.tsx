@@ -165,9 +165,10 @@ test("restores a search from the URL, removes an individual filter, and clears a
   await selectLanguage("Swift");
   expect(lastSearchParams?.get("language")).toBe("Swift");
   expect(resultCount()).toBe("0 results");
-  expect(container.querySelector("h2")?.textContent).toBe(
-    "No matching repositories",
-  );
+  expect(
+    container.querySelector('[aria-label="Repository results"] h2')
+      ?.textContent,
+  ).toBe("No matching repositories");
   expect(container.textContent).toContain("105 repositories in total");
 
   await selectLanguage("");
@@ -185,6 +186,125 @@ test("restores a search from the URL, removes an individual filter, and clears a
   expect(resultCount()).toBe("105 results");
   expect(repositoryNames()).toHaveLength(105);
   expect(repositoryNames()[0]).toBe("catalog-search");
+});
+
+test("displays filtered totals and explains unavailable values", () => {
+  const { items } = createCatalogFixture();
+  items[0].stars = null;
+  items[1].forks = null;
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter hasMemory>
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+
+  const metric = (label: string) => {
+    const term = [...container.querySelectorAll("dt")].find(
+      (element) => element.textContent === label,
+    );
+    if (!term?.parentElement) throw new Error(`Missing metric: ${label}`);
+    return term.parentElement.textContent;
+  };
+  expect(metric("Total stars")).toBe(
+    "Total stars20Excludes 1 unavailable value.",
+  );
+  expect(metric("Total forks received")).toBe(
+    "Total forks received4Excludes 1 unavailable value.",
+  );
+
+  const language = container.querySelector("select");
+  if (!language) throw new Error("Missing language filter.");
+  act(() => {
+    language.value = "Python";
+    language.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(metric("Total stars")).toBe("Total stars4");
+  expect(metric("Total forks received")).toBe("Total forks received1");
+});
+
+test("scales language bars relative to the largest repository count", () => {
+  const { items } = createCatalogFixture();
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter hasMemory>
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+
+  const statistics = container.querySelector(
+    'section[aria-label="Repository statistics"]',
+  );
+  if (!statistics) throw new Error("Missing repository statistics.");
+  const barWidth = (label: string) => {
+    const row = [...statistics.querySelectorAll("li")].find(
+      (element) => element.querySelector("span")?.textContent === label,
+    );
+    const bar = row?.querySelector<HTMLElement>('[aria-hidden="true"] > div');
+    if (!bar) throw new Error(`Missing language bar: ${label}`);
+    return bar.style.width;
+  };
+
+  expect(barWidth("No primary language")).toBe("100%");
+  expect(barWidth("Python")).toBe("50%");
+});
+
+test("updates open statistics with the search, language, and fork filters", () => {
+  const { items } = createCatalogFixture();
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter hasMemory>
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+  const details = container.querySelector("details");
+  const language = container.querySelectorAll("select")[0];
+  const fork = container.querySelectorAll("select")[1];
+  const search = container.querySelector<HTMLInputElement>(
+    'input[type="search"]',
+  );
+  if (!details || !language || !fork || !search)
+    throw new Error("Missing controls.");
+  details.open = true;
+  expect(details.textContent).toContain("Based on 6 matching repositories.");
+  expect(details.textContent).toContain("No primary language2");
+
+  act(() => {
+    language.value = "Python";
+    language.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(details.textContent).toContain("Based on 1 matching repository.");
+  expect(details.textContent).toContain("Python1");
+  expect(details.textContent).toContain("Repositories that are forks1");
+
+  act(() => {
+    fork.value = "exclude";
+    fork.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(details.open).toBe(true);
+  expect(details.textContent).toContain("Based on 0 matching repositories.");
+  expect(details.textContent).toContain("No repositories to summarize.");
+
+  act(() => {
+    language.value = "";
+    language.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set?.bind(search);
+  if (!setValue) throw new Error("Missing native input value setter.");
+  act(() => {
+    search.focus();
+    setValue("教室");
+    search.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    search.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+  });
+  expect(details.textContent).toContain("Based on 1 matching repository.");
+  expect(details.textContent).toContain("TypeScript1");
 });
 
 test("applies URL sort and fork settings when displaying repositories beyond the first 100", () => {
