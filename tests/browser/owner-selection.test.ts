@@ -86,6 +86,26 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       expect(await returnLink.count()).toBe(0);
     });
 
+    test("reuses another user's catalog across browser contexts", async () => {
+      if (!browser) throw new Error("Browser was not started.");
+      const login = "cache-owner";
+      const ownerUrl = `${base}/?user=${login}`;
+      const repositoryName = `${login}-repo`;
+      const profilePath = `/users/${login}`;
+      const expectedRequests = [profilePath, `${profilePath}/repos`];
+      const ownerRequests = () =>
+        github.requests.filter((path) => expectedRequests.includes(path));
+
+      await page.goto(ownerUrl);
+      await catalog.repository(repositoryName).waitFor();
+      expect(ownerRequests()).toEqual(expectedRequests);
+
+      await using revisitPage = await browser.newPage();
+      await revisitPage.goto(ownerUrl);
+      await new CatalogPage(revisitPage).repository(repositoryName).waitFor();
+      expect(ownerRequests()).toEqual(expectedRequests);
+    });
+
     test("does not request GitHub while typing or for an invalid login", async () => {
       await page.goto(base);
       await catalog.repository("k22036-repo").waitFor();
