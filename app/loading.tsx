@@ -2,7 +2,7 @@ import { CatalogPage } from "./components/explorer/CatalogPage";
 
 export default function Loading() {
   return (
-    <CatalogPage>
+    <CatalogPage owner={null}>
       <div className="rounded-xl border border-line p-6">
         <p role="status" className="text-sm text-muted">
           Loading repositories…

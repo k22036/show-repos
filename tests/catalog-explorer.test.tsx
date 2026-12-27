@@ -178,7 +178,9 @@ test("restores a search from the URL, removes an individual filter, and clears a
   expect(repositoryNames()).toEqual(["catalog-search"]);
 
   await act(async () => {
-    container.querySelector("button")?.click();
+    [...container.querySelectorAll("button")]
+      .find((button) => button.textContent === "Clear all")
+      ?.click();
     await expect.poll(() => lastSearchParams?.has("q")).toBe(false);
   });
   expect(search.value).toBe("");

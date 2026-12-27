@@ -8,7 +8,7 @@ export default function CatalogError({ retry }: { retry: () => void }) {
   const [isRetrying, startTransition] = useTransition();
 
   return (
-    <CatalogPage>
+    <CatalogPage owner={null}>
       <div className="rounded-xl border border-line p-6">
         <div role="alert">
           <h2 className="text-xl">Could not load repositories</h2>
