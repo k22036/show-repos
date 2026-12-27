@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
-const slashShortcutStorageKey = "show-repos:slash-shortcut-enabled";
+import {
+  readSlashShortcutPreference,
+  saveSlashShortcutPreference,
+} from "./slashShortcutPreference";
 
 export function isComposing(event: KeyboardEvent) {
   // Some browsers report 229 when the key ends an IME composition.
@@ -24,13 +27,7 @@ export function useSearchShortcut() {
   >(null);
 
   useEffect(() => {
-    try {
-      setSlashShortcutEnabled(
-        window.localStorage.getItem(slashShortcutStorageKey) !== "false",
-      );
-    } catch {
-      setSlashShortcutEnabled(true);
-    }
+    setSlashShortcutEnabled(readSlashShortcutPreference());
   }, []);
 
   useEffect(() => {
@@ -59,11 +56,7 @@ export function useSearchShortcut() {
 
   function updateSlashShortcut(enabled: boolean) {
     setSlashShortcutEnabled(enabled);
-    try {
-      window.localStorage.setItem(slashShortcutStorageKey, String(enabled));
-    } catch {
-      // The setting still applies for this visit.
-    }
+    saveSlashShortcutPreference(enabled);
   }
 
   return { searchInput, slashShortcutEnabled, updateSlashShortcut };
