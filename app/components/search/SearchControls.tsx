@@ -10,7 +10,7 @@ interface SearchControlsProps {
 }
 
 const fieldClassName =
-  "min-h-12 w-full rounded-md border border-muted bg-canvas px-3";
+  "min-h-12 w-full rounded-lg border border-muted bg-canvas px-2 text-sm text-ink";
 const slashShortcutStorageKey = "show-repos:slash-shortcut-enabled";
 
 function isComposing(event: KeyboardEvent) {
@@ -82,14 +82,15 @@ export function SearchControls({
   }, [slashShortcutEnabled]);
 
   return (
-    <search
+    <div
+      role="search"
       aria-label="Repositories"
-      className="flex flex-wrap items-end gap-3"
+      className="grid grid-cols-2 items-end gap-3 rounded-xl border border-line bg-highlight/30 p-3 text-sm font-medium min-[600px]:grid-cols-4 min-[600px]:p-4 min-[900px]:grid-cols-[minmax(0,1fr)_9rem_9rem_10rem_auto]"
     >
-      <div className="grid min-w-0 basis-full gap-1 sm:min-w-48 sm:flex-1">
+      <div className="col-span-full grid min-w-0 gap-1 min-[900px]:col-span-1">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <label htmlFor={searchId}>Search repositories</label>
-          <label className="flex min-h-6 items-center gap-2 text-sm">
+          <label className="flex min-h-6 items-center gap-2 font-normal text-muted">
             <input
               className="accent-accent"
               type="checkbox"
@@ -135,7 +136,7 @@ export function SearchControls({
           }}
         />
       </div>
-      <label className="grid max-w-full min-w-0 gap-1 sm:max-w-52">
+      <label className="grid min-w-0 gap-1">
         Language
         <select
           className={fieldClassName}
@@ -152,7 +153,7 @@ export function SearchControls({
           ))}
         </select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid min-w-0 gap-1">
         Forks
         <select
           className={fieldClassName}
@@ -164,12 +165,12 @@ export function SearchControls({
             }
           }}
         >
-          <option value="all">All repositories</option>
+          <option value="all">Include forks</option>
           <option value="exclude">Exclude forks</option>
           <option value="only">Only forks</option>
         </select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid min-w-0 gap-1">
         Sort by
         <select
           className={fieldClassName}
@@ -181,17 +182,17 @@ export function SearchControls({
             }
           }}
         >
-          <option value="updated">Recently updated</option>
+          <option value="updated">Last updated</option>
           <option value="name">Name (A–Z)</option>
         </select>
       </label>
       <button
-        className="min-h-12 rounded-md px-3 text-accent hover:bg-highlight"
+        className="min-h-12 justify-self-end rounded-full px-4 text-accent hover:bg-highlight"
         type="button"
         onClick={() => onChange({ ...DEFAULT_CATALOG_QUERY })}
       >
         Clear all
       </button>
-    </search>
+    </div>
   );
 }

@@ -4,13 +4,20 @@ import { RepositoryRow } from "./RepositoryRow";
 
 export function RepositoryList({ items }: { items: readonly Repository[] }) {
   return (
-    <ul
-      className="@container divide-y divide-[var(--line,#d9d8cf)]"
-      role="list"
-    >
-      {items.map((repository) => (
-        <RepositoryRow key={repository.id} repository={repository} />
-      ))}
-    </ul>
+    <div className="@container border-y border-line">
+      <div
+        aria-hidden="true"
+        className="hidden repository-columns border-b border-line py-2 text-sm font-medium text-muted @min-[40rem]:grid"
+      >
+        <span>Repository</span>
+        <span>Language</span>
+        <span>Updated</span>
+      </div>
+      <ul className="divide-y divide-line" role="list">
+        {items.map((repository) => (
+          <RepositoryRow key={repository.id} repository={repository} />
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -1,21 +1,44 @@
-import { loadCatalog } from "@/libs/catalog/loadCatalog";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { Suspense } from "react";
 
-import Repos from "./components/Repos";
-import UserInfo from "./components/UserInfo";
+import {
+  DEFAULT_CATALOG_OWNER,
+  DEFAULT_CATALOG_QUERY,
+} from "@/libs/catalog/defaults";
+import { loadCatalog } from "@/libs/catalog/loadCatalog";
+import { selectRepositories } from "@/libs/catalog/selectRepositories";
+
+import { CatalogExplorer } from "./components/explorer/CatalogExplorer";
+import { CatalogPage } from "./components/explorer/CatalogPage";
+import { CatalogResults } from "./components/explorer/CatalogResults";
 
 export const revalidate = 3600;
 
 export default async function Home() {
-  const { owner, items } = await loadCatalog("k22036");
-  const repositories = items.toSorted((a, b) =>
-    (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
-  );
+  const { owner, items } = await loadCatalog(DEFAULT_CATALOG_OWNER.login);
 
   return (
-    <div className="container mx-auto p-5">
-      <div className="mb-6 text-3xl font-bold">Hello GitHub</div>
-      <UserInfo owner={owner} />
-      <Repos items={repositories} />
-    </div>
+    <CatalogPage owner={owner} total={items.length}>
+      {items.length === 0 ? (
+        <div className="rounded-xl border border-line p-6">
+          <h2 className="text-xl">No public repositories</h2>
+          <p className="mt-2 text-sm text-muted">
+            @{owner.login} has no public repositories on GitHub.
+          </p>
+        </div>
+      ) : (
+        <Suspense
+          fallback={
+            <CatalogResults
+              items={selectRepositories(items, DEFAULT_CATALOG_QUERY)}
+            />
+          }
+        >
+          <NuqsAdapter>
+            <CatalogExplorer items={items} />
+          </NuqsAdapter>
+        </Suspense>
+      )}
+    </CatalogPage>
   );
 }

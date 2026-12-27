@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+
+import { CatalogExplorer } from "@/app/components/explorer/CatalogExplorer";
+import { CatalogPage } from "@/app/components/explorer/CatalogPage";
+
+import { createCatalogFixture } from "./fixtures/catalog";
+
+let root: Root;
+let container: HTMLElement;
+
+beforeEach(() => {
+  GlobalRegistrator.register({ url: "https://example.test/" });
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+    configurable: true,
+    value: true,
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  try {
+    act(() => root.unmount());
+  } finally {
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+    await GlobalRegistrator.unregister();
+  }
+});
+
+test("restores a search from the URL, removes an individual filter, and clears all filters", async () => {
+  const catalog = createCatalogFixture(105);
+  let lastSearchParams: URLSearchParams | undefined;
+  act(() => {
+    root.render(
+      <CatalogPage owner={catalog.owner} total={catalog.items.length}>
+        <NuqsTestingAdapter
+          hasMemory
+          searchParams={{ q: "教室", user: catalog.owner.login }}
+          onUrlUpdate={({ searchParams }) => {
+            lastSearchParams = searchParams;
+          }}
+        >
+          <CatalogExplorer items={catalog.items} />
+        </NuqsTestingAdapter>
+      </CatalogPage>,
+    );
+  });
+
+  const search = container.querySelector<HTMLInputElement>(
+    'input[type="search"]',
+  );
+  const language = container.querySelector("select");
+  if (!search || !language)
+    throw new Error("Missing search and language controls.");
+
+  const selectLanguage = async (value: string) => {
+    await act(async () => {
+      language.value = value;
+      language.dispatchEvent(new Event("change", { bubbles: true }));
+      await expect
+        .poll(() => lastSearchParams?.get("language"))
+        .toBe(value || null);
+    });
+  };
+
+  expect(search.value).toBe("教室");
+  expect(resultCount()).toBe("1 result");
+  expect(repositoryNames()).toEqual(["catalog-search"]);
+
+  await selectLanguage("Swift");
+  expect(lastSearchParams?.get("language")).toBe("Swift");
+  expect(resultCount()).toBe("0 results");
+  expect(container.querySelector("h2")?.textContent).toBe(
+    "No matching repositories",
+  );
+  expect(container.textContent).toContain("105 repositories in total");
+
+  await selectLanguage("");
+  expect(lastSearchParams?.has("language")).toBe(false);
+  expect(lastSearchParams?.get("q")).toBe("教室");
+  expect(search.value).toBe("教室");
+  expect(repositoryNames()).toEqual(["catalog-search"]);
+
+  await act(async () => {
+    container.querySelector("button")?.click();
+    await expect.poll(() => lastSearchParams?.has("q")).toBe(false);
+  });
+  expect(search.value).toBe("");
+  expect(lastSearchParams?.toString()).toBe(`user=${catalog.owner.login}`);
+  expect(resultCount()).toBe("105 results");
+  expect(repositoryNames()).toHaveLength(105);
+  expect(repositoryNames()[0]).toBe("catalog-search");
+});
+
+test("applies URL sort and fork settings when displaying repositories beyond the first 100", () => {
+  const { items } = createCatalogFixture(105);
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter searchParams="?sort=name&fork=exclude">
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+
+  expect(resultCount()).toBe("104 results");
+  expect(repositoryNames().slice(0, 2)).toEqual([
+    "catalog-search",
+    "empty-template",
+  ]);
+  expect(repositoryNames()).toContain("sample-repo-105");
+  expect(repositoryNames()).not.toContain("archive-fork");
+});
+
+function resultCount() {
+  return container.querySelector('[role="status"]')?.textContent;
+}
+
+function repositoryNames() {
+  return Array.from(
+    container.querySelectorAll("li a"),
+    (link) => link.textContent,
+  );
+}

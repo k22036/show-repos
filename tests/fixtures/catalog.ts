@@ -17,7 +17,8 @@ const featuredRepositories: Pick<
   },
   {
     name: "catalog-search",
-    description: "公開リポジトリを言語や用途から探すためのツールです。",
+    description:
+      "公開リポジトリを言語や用途から探すためのツールです。教室で使えます。",
     language: "TypeScript",
     updatedAt: "2026-12-16T09:00:00Z",
     fork: false,
@@ -42,6 +43,13 @@ const featuredRepositories: Pick<
     description: "Notes and examples for the repository catalog.",
     language: null,
     updatedAt: "2026-12-13T10:00:00Z",
+    fork: false,
+  },
+  {
+    name: "swift-notes",
+    description: "A Swift app for keeping notes.",
+    language: "Swift",
+    updatedAt: "2026-12-11T12:00:00Z",
     fork: false,
   },
 ];
