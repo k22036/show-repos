@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { unstable_createAdapterProvider } from "nuqs/adapters/custom";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { act } from "react";
+import { act, Suspense, use } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
@@ -32,6 +33,47 @@ afterEach(async () => {
     Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
     await GlobalRegistrator.unregister();
   }
+});
+
+test("keeps a repository link focused when the initial URL search resolves", async () => {
+  const { items } = createCatalogFixture();
+  const { promise, resolve } = Promise.withResolvers<URLSearchParams>();
+  const Adapter = unstable_createAdapterProvider(function useDelayedQuery() {
+    return {
+      searchParams: use(promise),
+      updateUrl: () => {
+        throw new Error("Restoring a URL search should not update the URL.");
+      },
+    };
+  });
+
+  await act(() => {
+    root.render(
+      <Suspense>
+        <Adapter>
+          <CatalogExplorer items={items} />
+        </Adapter>
+      </Suspense>,
+    );
+    return Promise.resolve();
+  });
+
+  expect(repositoryNames()).toHaveLength(items.length);
+  const link = container.querySelector<HTMLAnchorElement>(
+    'li a[href$="/catalog-search"]',
+  );
+  if (!link) throw new Error("Missing repository link.");
+  link.focus();
+  expect(document.activeElement).toBe(link);
+
+  await act(() => {
+    resolve(new URLSearchParams({ q: "教室" }));
+    return promise;
+  });
+
+  expect(repositoryNames()).toEqual(["catalog-search"]);
+  expect(container.querySelector("li a")).toBe(link);
+  expect(document.activeElement).toBe(link);
 });
 
 test("restores a search from the URL, removes an individual filter, and clears all filters", async () => {

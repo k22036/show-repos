@@ -1,16 +1,10 @@
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { Suspense } from "react";
 
-import {
-  DEFAULT_CATALOG_OWNER,
-  DEFAULT_CATALOG_QUERY,
-} from "@/libs/catalog/defaults";
+import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
 import { loadCatalog } from "@/libs/catalog/loadCatalog";
-import { selectRepositories } from "@/libs/catalog/selectRepositories";
 
 import { CatalogExplorer } from "./components/explorer/CatalogExplorer";
 import { CatalogPage } from "./components/explorer/CatalogPage";
-import { CatalogResults } from "./components/explorer/CatalogResults";
 
 export const revalidate = 3600;
 
@@ -27,17 +21,9 @@ export default async function Home() {
           </p>
         </div>
       ) : (
-        <Suspense
-          fallback={
-            <CatalogResults
-              items={selectRepositories(items, DEFAULT_CATALOG_QUERY)}
-            />
-          }
-        >
-          <NuqsAdapter>
-            <CatalogExplorer items={items} />
-          </NuqsAdapter>
-        </Suspense>
+        <NuqsAdapter>
+          <CatalogExplorer items={items} />
+        </NuqsAdapter>
       )}
     </CatalogPage>
   );
