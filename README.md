@@ -33,3 +33,5 @@ bun run dev
 [`createCatalogFixture(count?)`](tests/fixtures/catalog.ts) は共有の [`Catalog`](libs/catalog/types.ts) 型でサンプルを返します。引数を省くと説明・言語の欠損や長い名前などを含むデータを返します。`createCatalogFixture(0)` で空の一覧、`createCatalogFixture(101)` で 100 件を超える一覧を再現できます。
 
 検索条件の初期値は [`DEFAULT_CATALOG_QUERY`](libs/catalog/defaults.ts) を参照してください。`language` の空文字は、言語が未設定のリポジトリを含む全言語を表します。
+
+初回に `bunx playwright install chromium --only-shell` で Chromium をセットアップします。`bun run test:browser` で、一時的な GitHub API エラーから `Try again` を押して一覧に復帰できることを検証します。

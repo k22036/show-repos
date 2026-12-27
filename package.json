@@ -10,6 +10,7 @@
     "lint": "bun lint --max-warnings 0",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
+    "test:browser": "SHOW_REPOS_BROWSER_TEST=1 bun test tests/browser",
     "typecheck": "next typegen && bun check",
     "verify": "bun run lint && bun run format:check && bun run typecheck"
   },
@@ -29,6 +30,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.1",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2"

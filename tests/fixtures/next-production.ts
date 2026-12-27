@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,7 +13,10 @@ const projectFiles = [
   "postcss.config.mjs",
   "tsconfig.json",
 ];
-export async function createNextProductionProject(githubOrigin: string) {
+export async function createNextProductionProject(
+  githubOrigin: string,
+  { renderHomeOnRequest = false } = {},
+) {
   const directory = await mkdtemp(join(tmpdir(), "show-repos-"));
   const removeProject = () => rm(directory, { force: true, recursive: true });
 
@@ -34,6 +37,23 @@ export async function createNextProductionProject(githubOrigin: string) {
     );
     if (mockSource === source) throw new Error("Could not configure Octokit.");
     await Bun.write(authFile, mockSource);
+
+    if (renderHomeOnRequest) {
+      // Let the first browser request reach the error boundary before ISR has cached a page.
+      const homePage = join(directory, "app/page.tsx");
+      await rename(homePage, join(directory, "app/fixture-home.tsx"));
+      await Bun.write(
+        homePage,
+        `import { connection } from "next/server";
+import Home from "./fixture-home";
+
+export default async function Page() {
+  await connection();
+  return <Home />;
+}
+`,
+      );
+    }
   } catch (error) {
     await removeProject();
     throw error;

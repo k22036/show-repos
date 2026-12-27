@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 
 import { DEFAULT_CATALOG_QUERY } from "@/libs/catalog/defaults";
 import type { CatalogQuery, Repository } from "@/libs/catalog/types";
+
+import { isComposing, useSearchShortcut } from "./useSearchShortcut";
 
 interface SearchControlsProps {
   items: readonly Repository[];
@@ -10,22 +12,18 @@ interface SearchControlsProps {
 }
 
 const fieldClassName =
-  "min-h-12 w-full rounded-md border border-muted bg-canvas px-3";
-const slashShortcutStorageKey = "show-repos:slash-shortcut-enabled";
+  "min-h-12 w-full rounded-lg border border-muted bg-canvas px-2 text-sm text-ink";
 
-function isComposing(event: KeyboardEvent) {
-  // Some browsers report 229 when the key ends an IME composition.
-  return event.isComposing || event.keyCode === 229;
-}
-
-function isEditableTarget(target: EventTarget) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.matches(
-        'input, textarea, select, [role="textbox"], [role="combobox"]',
-      ))
-  );
+function getLanguageOptions(
+  items: readonly Repository[],
+  selectedLanguage: string,
+) {
+  const languages = new Set<string>();
+  for (const { language } of items) {
+    if (language) languages.add(language);
+  }
+  if (selectedLanguage) languages.add(selectedLanguage);
+  return [...languages].toSorted((a, b) => a.localeCompare(b, "en"));
 }
 
 export function SearchControls({
@@ -34,78 +32,27 @@ export function SearchControls({
   onChange,
 }: SearchControlsProps) {
   const searchId = useId();
-  const searchInput = useRef<HTMLInputElement>(null);
-  const [slashShortcutEnabled, setSlashShortcutEnabled] = useState<
-    boolean | null
-  >(null);
-  const languages = new Set<string>();
-  for (const { language } of items) {
-    if (language) languages.add(language);
-  }
-  if (query.language) languages.add(query.language);
-  const languageOptions = [...languages].toSorted((a, b) =>
-    a.localeCompare(b, "en"),
-  );
-
-  useEffect(() => {
-    try {
-      setSlashShortcutEnabled(
-        window.localStorage.getItem(slashShortcutStorageKey) !== "false",
-      );
-    } catch {
-      setSlashShortcutEnabled(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!slashShortcutEnabled) return undefined;
-
-    function focusSearch(event: KeyboardEvent) {
-      if (
-        event.key !== "/" ||
-        event.defaultPrevented ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        isComposing(event) ||
-        event.composedPath().some(isEditableTarget)
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      searchInput.current?.focus();
-    }
-
-    window.addEventListener("keydown", focusSearch);
-    return () => window.removeEventListener("keydown", focusSearch);
-  }, [slashShortcutEnabled]);
+  const { searchInput, slashShortcutEnabled, updateSlashShortcut } =
+    useSearchShortcut();
+  const languageOptions = getLanguageOptions(items, query.language);
 
   return (
-    <search
+    <div
+      role="search"
       aria-label="Repositories"
-      className="flex flex-wrap items-end gap-3"
+      className="grid grid-cols-2 items-end gap-3 rounded-xl border border-line bg-highlight/30 p-3 text-sm font-medium min-[600px]:p-4 min-[768px]:grid-cols-4 min-[900px]:grid-cols-[minmax(0,1fr)_11rem_9rem_10rem_auto]"
     >
-      <div className="grid min-w-0 basis-full gap-1 sm:min-w-48 sm:flex-1">
+      <div className="col-span-full grid min-w-0 gap-1 min-[900px]:col-span-1">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <label htmlFor={searchId}>Search repositories</label>
-          <label className="flex min-h-6 items-center gap-2 text-sm">
+          <label className="flex min-h-6 items-center gap-2 font-normal text-muted">
             <input
               className="accent-accent"
               type="checkbox"
               checked={slashShortcutEnabled ?? true}
-              onChange={(event) => {
-                const enabled = event.currentTarget.checked;
-                setSlashShortcutEnabled(enabled);
-                try {
-                  window.localStorage.setItem(
-                    slashShortcutStorageKey,
-                    String(enabled),
-                  );
-                } catch {
-                  // The setting still applies for this visit.
-                }
-              }}
+              onChange={(event) =>
+                updateSlashShortcut(event.currentTarget.checked)
+              }
             />
             Enable / shortcut
           </label>
@@ -135,7 +82,7 @@ export function SearchControls({
           }}
         />
       </div>
-      <label className="grid max-w-full min-w-0 gap-1 sm:max-w-52">
+      <label className="col-span-full grid min-w-0 gap-1 min-[400px]:col-span-1">
         Language
         <select
           className={fieldClassName}
@@ -152,7 +99,7 @@ export function SearchControls({
           ))}
         </select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid min-w-0 gap-1">
         Forks
         <select
           className={fieldClassName}
@@ -164,12 +111,12 @@ export function SearchControls({
             }
           }}
         >
-          <option value="all">All repositories</option>
+          <option value="all">Include forks</option>
           <option value="exclude">Exclude forks</option>
           <option value="only">Only forks</option>
         </select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid min-w-0 gap-1">
         Sort by
         <select
           className={fieldClassName}
@@ -181,17 +128,17 @@ export function SearchControls({
             }
           }}
         >
-          <option value="updated">Recently updated</option>
+          <option value="updated">Last updated</option>
           <option value="name">Name (A–Z)</option>
         </select>
       </label>
       <button
-        className="min-h-12 rounded-md px-3 text-accent hover:bg-highlight"
+        className="-col-end-1 min-h-12 justify-self-end rounded-full px-4 text-accent hover:bg-highlight"
         type="button"
         onClick={() => onChange({ ...DEFAULT_CATALOG_QUERY })}
       >
         Clear all
       </button>
-    </search>
+    </div>
   );
 }

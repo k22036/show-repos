@@ -12,26 +12,26 @@ export function RepositoryRow({ repository }: { repository: Repository }) {
   const summary = description?.trim();
 
   return (
-    <li className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 px-1 py-3 text-sm wrap-anywhere text-[var(--muted,#55574e)] @min-[40rem]:grid-cols-[minmax(0,1fr)_8rem_6rem]">
+    <li className="grid repository-columns items-baseline gap-y-1 py-3 text-sm wrap-anywhere text-muted">
       <div className="col-span-full @min-[40rem]:col-span-1">
         <a
-          className="text-base font-semibold text-[var(--accent,#315847)] underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-base font-semibold text-accent underline underline-offset-4"
           href={url}
         >
           {name}
         </a>
         {fork && (
-          <span className="ms-2 rounded-sm bg-[var(--highlight,#dce8dd)] px-1.5 text-xs">
+          <span className="ms-2 rounded-sm bg-highlight px-1.5 text-xs">
             Fork
           </span>
         )}
-        {summary && <p className="mt-1 text-[var(--ink,#272824)]">{summary}</p>}
+        {summary && <p className="mt-1 text-ink">{summary}</p>}
       </div>
       <div>
         <span className="sr-only">Primary language: </span>
         {language && (
           <span
-            className="me-1.5 inline-block size-2 rounded-full bg-[var(--accent,#315847)]"
+            className="me-1.5 inline-block size-2 rounded-full bg-accent"
             aria-hidden="true"
           />
         )}
