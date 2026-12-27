@@ -188,6 +188,42 @@ test("restores a search from the URL, removes an individual filter, and clears a
   expect(repositoryNames()[0]).toBe("catalog-search");
 });
 
+test("displays filtered totals and explains unavailable values", () => {
+  const { items } = createCatalogFixture();
+  items[0].stars = null;
+  items[1].forks = null;
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter hasMemory>
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+
+  const metric = (label: string) => {
+    const term = [...container.querySelectorAll("dt")].find(
+      (element) => element.textContent === label,
+    );
+    if (!term?.parentElement) throw new Error(`Missing metric: ${label}`);
+    return term.parentElement.textContent;
+  };
+  expect(metric("Total stars")).toBe(
+    "Total stars20Excludes 1 unavailable value.",
+  );
+  expect(metric("Total forks received")).toBe(
+    "Total forks received4Excludes 1 unavailable value.",
+  );
+
+  const language = container.querySelector("select");
+  if (!language) throw new Error("Missing language filter.");
+  act(() => {
+    language.value = "Python";
+    language.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(metric("Total stars")).toBe("Total stars4");
+  expect(metric("Total forks received")).toBe("Total forks received1");
+});
+
 test("updates open statistics with the search, language, and fork filters", () => {
   const { items } = createCatalogFixture();
   act(() => {
