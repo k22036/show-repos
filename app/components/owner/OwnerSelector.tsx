@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
+
 export function OwnerSelector({ login }: { login: string }) {
   return (
     <form
@@ -27,12 +29,14 @@ export function OwnerSelector({ login }: { login: string }) {
           View repositories
         </button>
       </div>
-      <Link
-        className="mt-3 inline-block text-sm text-accent underline underline-offset-4"
-        href="/"
-      >
-        Back to k22036
-      </Link>
+      {login.toLowerCase() !== DEFAULT_CATALOG_OWNER.login.toLowerCase() && (
+        <Link
+          className="mt-3 inline-block text-sm text-accent underline underline-offset-4"
+          href="/"
+        >
+          Back to {DEFAULT_CATALOG_OWNER.login}
+        </Link>
+      )}
     </form>
   );
 }

@@ -65,6 +65,25 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       await catalog.repository("other-repo").waitFor();
     });
 
+    test("only offers a return link when viewing another user", async () => {
+      const returnLink = page.getByRole("link", { name: "Back to k22036" });
+      await page.goto(base);
+      await catalog.repository("k22036-repo").waitFor();
+      expect(await returnLink.count()).toBe(0);
+
+      await catalog.selectOwner("K22036");
+      await catalog.repository("k22036-repo").waitFor();
+      expect(new URL(page.url()).searchParams.get("user")).toBe("K22036");
+      expect(await returnLink.count()).toBe(0);
+
+      await catalog.selectOwner("other");
+      await catalog.repository("other-repo").waitFor();
+      await returnLink.waitFor();
+      await catalog.returnToDefaultOwner();
+      await catalog.repository("k22036-repo").waitFor();
+      expect(await returnLink.count()).toBe(0);
+    });
+
     test("does not request GitHub while typing or for an invalid login", async () => {
       await page.goto(base);
       await catalog.repository("k22036-repo").waitFor();
