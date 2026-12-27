@@ -224,6 +224,33 @@ test("displays filtered totals and explains unavailable values", () => {
   expect(metric("Total forks received")).toBe("Total forks received1");
 });
 
+test("scales language bars relative to the largest repository count", () => {
+  const { items } = createCatalogFixture();
+  act(() => {
+    root.render(
+      <NuqsTestingAdapter hasMemory>
+        <CatalogExplorer items={items} />
+      </NuqsTestingAdapter>,
+    );
+  });
+
+  const statistics = container.querySelector(
+    'section[aria-label="Repository statistics"]',
+  );
+  if (!statistics) throw new Error("Missing repository statistics.");
+  const barWidth = (label: string) => {
+    const row = [...statistics.querySelectorAll("li")].find(
+      (element) => element.querySelector("span")?.textContent === label,
+    );
+    const bar = row?.querySelector<HTMLElement>('[aria-hidden="true"] > div');
+    if (!bar) throw new Error(`Missing language bar: ${label}`);
+    return bar.style.width;
+  };
+
+  expect(barWidth("No primary language")).toBe("100%");
+  expect(barWidth("Python")).toBe("50%");
+});
+
 test("updates open statistics with the search, language, and fork filters", () => {
   const { items } = createCatalogFixture();
   act(() => {
