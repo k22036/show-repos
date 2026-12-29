@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { getAllRepos } from "../fetch_repos";
 import { getUserData } from "../fetch_user";
+import { isGitHubRateLimit } from "../github/rateLimit";
+import { createMemoryCache, shareInFlight } from "../memoryCache";
 import type { Catalog } from "./types";
 
 const githubProfileSchema = z.object({
@@ -23,47 +25,18 @@ export class CatalogLoadError extends Error {
   }
 }
 
-const catalogTtlMs = 15 * 60 * 1_000;
-const maxCachedCatalogs = 32;
-const cachedCatalogs = new Map<
-  string,
-  { catalog: Catalog; expiresAt: number }
->();
-const pendingCatalogs = new Map<string, Promise<Catalog>>();
+const loadDevelopmentCatalog = createMemoryCache<Catalog>({
+  maxEntries: 32,
+  getTtlMs: () => 15 * 60 * 1_000,
+});
+const loadCatalogInFlight = shareInFlight<Catalog>();
 
 export async function loadCatalog(login: string): Promise<Catalog> {
-  if (process.env.NODE_ENV !== "development") {
-    return fetchCatalog(login);
-  }
-
-  const cached = cachedCatalogs.get(login);
-  if (cached && cached.expiresAt > Date.now()) {
-    return structuredClone(cached.catalog);
-  }
-
-  const pending = pendingCatalogs.get(login);
-  if (pending) {
-    return structuredClone(await pending);
-  }
-
-  cachedCatalogs.delete(login);
-  const request = fetchCatalog(login);
-  pendingCatalogs.set(login, request);
-
-  try {
-    const catalog = await request;
-    if (cachedCatalogs.size >= maxCachedCatalogs) {
-      const oldest = cachedCatalogs.keys().next().value;
-      if (oldest !== undefined) cachedCatalogs.delete(oldest);
-    }
-    cachedCatalogs.set(login, {
-      catalog,
-      expiresAt: Date.now() + catalogTtlMs,
-    });
-    return structuredClone(catalog);
-  } finally {
-    pendingCatalogs.delete(login);
-  }
+  const load =
+    process.env.NODE_ENV === "development"
+      ? loadDevelopmentCatalog
+      : loadCatalogInFlight;
+  return structuredClone(await load(login, () => fetchCatalog(login)));
 }
 
 async function fetchCatalog(login: string): Promise<Catalog> {
@@ -79,15 +52,8 @@ async function fetchCatalog(login: string): Promise<Catalog> {
     };
   } catch (error) {
     if (error instanceof RequestError) {
-      const headers = error.response?.headers;
       if (error.status === 404) throw new CatalogLoadError("not_found");
-      if (
-        error.status === 429 ||
-        (error.status === 403 &&
-          (headers?.["x-ratelimit-remaining"] === "0" ||
-            headers?.["retry-after"] !== undefined ||
-            /rate limit/i.test(error.message)))
-      ) {
+      if (isGitHubRateLimit(error)) {
         throw new CatalogLoadError("rate_limited");
       }
     }

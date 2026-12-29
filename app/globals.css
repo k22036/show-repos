@@ -27,6 +27,10 @@
     @apply bg-canvas font-sans text-ink scheme-light;
   }
 
+  html:has(.readme-dialog:modal) {
+    overflow: hidden;
+  }
+
   h1,
   h2,
   h3,
@@ -39,6 +43,18 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
+}
+
+@utility button-filled {
+  @apply min-h-12 rounded-full bg-accent px-5 text-sm font-medium text-canvas hover:opacity-90 disabled:opacity-60;
+}
+
+@utility button-outlined {
+  @apply min-h-11 cursor-pointer rounded-full border border-line px-3 font-medium text-accent hover:bg-highlight;
+}
+
+@utility button-text {
+  @apply min-h-12 rounded-full px-4 text-accent hover:bg-highlight;
 }
 
 @utility catalog-shell {
@@ -58,5 +74,45 @@
 
   @container (width >= 40rem) {
     grid-template-columns: minmax(0, 1fr) 8rem 6rem;
+  }
+}
+
+@utility readme-markdown {
+  @apply space-y-4 wrap-anywhere;
+
+  & :is(h3, h4, h5, h6) {
+    @apply text-base font-semibold;
+  }
+
+  & h3 {
+    @apply text-xl;
+  }
+
+  & a {
+    @apply text-accent underline underline-offset-4;
+  }
+
+  & ul {
+    @apply list-disc ps-6;
+  }
+
+  & ol {
+    @apply list-decimal ps-6;
+  }
+
+  & blockquote {
+    @apply border-s-2 border-line ps-4 text-muted;
+  }
+
+  & pre {
+    @apply overflow-x-auto rounded-lg bg-highlight p-3 whitespace-pre;
+  }
+
+  & :not(pre) > code {
+    @apply rounded-sm bg-highlight px-1;
+  }
+
+  & :is(th, td) {
+    @apply border border-line px-3 py-1.5 text-start;
   }
 }

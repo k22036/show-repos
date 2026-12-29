@@ -17,10 +17,12 @@
   "dependencies": {
     "@octokit/request-error": "^7.1.2",
     "@octokit/rest": "^22.0.1",
+    "markdown-to-jsx": "^9.12.1",
     "next": "^16.5.3",
     "nuqs": "^2.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "shiki": "^4.8.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {

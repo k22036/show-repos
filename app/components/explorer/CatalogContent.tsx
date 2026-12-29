@@ -17,7 +17,7 @@ export function CatalogContent({ owner, items }: Catalog) {
         </div>
       ) : (
         <NuqsAdapter>
-          <CatalogExplorer items={items} />
+          <CatalogExplorer key={owner.login} items={items} />
         </NuqsAdapter>
       )}
     </CatalogPage>

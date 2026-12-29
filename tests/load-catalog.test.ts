@@ -3,28 +3,23 @@ import {
   beforeEach,
   describe,
   expect,
-  mock,
   setSystemTime,
   test,
 } from "bun:test";
 
-import { Octokit } from "@octokit/rest";
+import {
+  catalogFetch as githubFetch,
+  catalogToken as token,
+} from "./fixtures/octokit";
 
 const login = "example-owner";
 const profileUrl = `https://api.github.com/users/${login}`;
 const reposUrl = `${profileUrl}/repos`;
-const token = "test-token";
 const profile = {
   login,
   html_url: `https://github.com/${login}`,
   public_repos: 999,
 };
-
-const githubFetch =
-  mock<(url: string, init?: RequestInit) => Promise<Response>>();
-const octokit = new Octokit({ auth: token, request: { fetch: githubFetch } });
-octokit.log.error = () => {};
-await mock.module("../libs/octokit_auth", () => ({ octokit }));
 
 const { CatalogLoadError, loadCatalog } =
   await import("../libs/catalog/loadCatalog");
@@ -340,6 +335,28 @@ test.each(["production", "test"] as const)(
     expect(githubFetch).toHaveBeenCalledTimes(4);
   },
 );
+
+test("shares an in-flight production load and retries after a shared failure", async () => {
+  environment.NODE_ENV = "production";
+  mockProfile();
+  githubFetch.mockResolvedValueOnce(
+    Response.json({ message: "Page failed" }, { status: 503 }),
+  );
+
+  const first = loadCatalog(login);
+  const concurrent = loadCatalog(login);
+  await Promise.all([
+    expect(first).rejects.toMatchObject({ code: "request_failed" }),
+    expect(concurrent).rejects.toMatchObject({ code: "request_failed" }),
+  ]);
+  expect(githubFetch).toHaveBeenCalledTimes(2);
+
+  mockProfile();
+  mockRepositoryPage([createRepository(1)]);
+  const retrieved = await loadCatalog(login);
+  expect(retrieved.items.map(({ id }) => id)).toEqual([1]);
+  expect(githubFetch).toHaveBeenCalledTimes(4);
+});
 
 describe("loadCatalog GitHub failures", () => {
   test.each([
