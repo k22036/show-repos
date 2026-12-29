@@ -13,6 +13,7 @@ const guideMarkdown = [
   "[Unsupported link](javascript:void(0))",
   "[Email the maintainer](mailto:maintainer@example.com)",
   "![Project diagram](docs/diagram.png)",
+  "[![Build status](docs/build.svg)](https://example.com/build)",
   "<script>Hidden script text</script>",
   "<div>Hidden block text</div>",
   "An example with <span>hidden inline text</span>.",

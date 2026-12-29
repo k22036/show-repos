@@ -4,9 +4,11 @@ import {
   RuleType,
   sanitizer,
 } from "markdown-to-jsx/react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, createContext, useContext } from "react";
 
 import { ReadmeCodeBlock } from "./ReadmeCodeBlock";
+
+const InsideReadmeLink = createContext(false);
 
 function ReadmeLink({
   href,
@@ -15,8 +17,19 @@ function ReadmeLink({
   if (!href) return children;
   return (
     <a href={href} target="_blank" rel="noreferrer">
-      {children}
+      <InsideReadmeLink value={true}>{children}</InsideReadmeLink>
     </a>
+  );
+}
+
+function ReadmeImage({ src, alt }: Pick<ComponentProps<"img">, "src" | "alt">) {
+  const insideLink = useContext(InsideReadmeLink);
+  const label = alt || "View image";
+  if (insideLink) return label;
+  return (
+    <ReadmeLink href={typeof src === "string" ? src : undefined}>
+      {label}
+    </ReadmeLink>
   );
 }
 
@@ -24,11 +37,7 @@ const options: MarkdownToJSX.Options = {
   wrapper: null,
   overrides: {
     a: ReadmeLink,
-    img: ({ src, alt }: Pick<ComponentProps<"img">, "src" | "alt">) => (
-      <ReadmeLink href={typeof src === "string" ? src : undefined}>
-        {alt || "View image"}
-      </ReadmeLink>
-    ),
+    img: ReadmeImage,
     h1: { component: "h3" },
     h2: { component: "h4" },
     h3: { component: "h5" },

@@ -166,6 +166,11 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
           .getByRole("link", { name: "Project diagram" })
           .getAttribute("href"),
       ).toBe(`${guideDirectoryUrl}/docs/diagram.png`);
+      const badge = pane.getByRole("link", { name: "Build status" });
+      expect(await badge.getAttribute("href")).toBe(
+        "https://example.com/build",
+      );
+      expect(await badge.getByRole("link").count()).toBe(0);
       for (const name of ["Unsupported link", "Email the maintainer"]) {
         expect(await pane.getByText(name).isVisible()).toBe(true);
         expect(await pane.getByRole("link", { name }).count()).toBe(0);
