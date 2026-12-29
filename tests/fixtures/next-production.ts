@@ -16,7 +16,7 @@ const projectFiles = [
 ];
 export async function createNextProductionProject(
   githubOrigin: string,
-  { renderHomeOnRequest = false } = {},
+  { renderHomeOnRequest = false, githubToken = "" } = {},
 ) {
   const directory = await mkdtemp(join(tmpdir(), "show-repos-"));
   const removeProject = () => rm(directory, { force: true, recursive: true });
@@ -32,7 +32,7 @@ export async function createNextProductionProject(
 
     const authFile = Bun.file(join(directory, "libs/octokit_auth.ts"));
     const source = await authFile.text();
-    const mockSource = source.replace(
+    const mockSource = source.replaceAll(
       "new Octokit({",
       `new Octokit({ baseUrl: ${JSON.stringify(githubOrigin)},`,
     );
@@ -68,7 +68,7 @@ export default async function Page() {
         ...process.env,
         NODE_ENV: "production",
         NEXT_TELEMETRY_DISABLED: "1",
-        OCTOKIT_AUTH_TOKEN: "",
+        OCTOKIT_AUTH_TOKEN: githubToken,
       },
       stdout: "pipe",
       stderr: "pipe",

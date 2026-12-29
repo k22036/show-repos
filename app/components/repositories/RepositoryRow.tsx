@@ -7,24 +7,48 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export function RepositoryRow({ repository }: { repository: Repository }) {
+export function RepositoryRow({
+  repository,
+  previewOpen,
+  onPreview,
+}: {
+  repository: Repository;
+  previewOpen: boolean;
+  onPreview: (repository: Repository, trigger: HTMLButtonElement) => void;
+}) {
   const { name, url, description, language, updatedAt, fork } = repository;
   const summary = description?.trim();
 
   return (
-    <li className="grid repository-columns items-baseline gap-y-1 py-3 text-sm wrap-anywhere text-muted">
+    <li
+      className="grid repository-columns items-baseline gap-y-1 py-3 text-sm wrap-anywhere text-muted data-[preview-open=true]:bg-highlight"
+      data-preview-open={previewOpen}
+    >
       <div className="col-span-full @min-[40rem]:col-span-1">
-        <a
-          className="text-base font-semibold text-accent underline underline-offset-4"
-          href={url}
-        >
-          {name}
-        </a>
-        {fork && (
-          <span className="ms-2 rounded-sm bg-highlight px-1.5 text-xs">
-            Fork
-          </span>
-        )}
+        <div className="flex items-baseline justify-between gap-3">
+          <div className="min-w-0">
+            <a
+              className="text-base font-semibold text-accent underline underline-offset-4"
+              href={url}
+            >
+              {name}
+            </a>
+            {fork && (
+              <span className="ms-2 rounded-sm bg-highlight px-1.5 text-xs">
+                Fork
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="button-outlined shrink-0"
+            aria-label={`Preview README for ${name}`}
+            aria-expanded={previewOpen}
+            onClick={(event) => onPreview(repository, event.currentTarget)}
+          >
+            README
+          </button>
+        </div>
         {summary && <p className="mt-1 text-ink">{summary}</p>}
       </div>
       <div>

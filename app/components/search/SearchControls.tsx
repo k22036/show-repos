@@ -133,7 +133,7 @@ export function SearchControls({
         </select>
       </label>
       <button
-        className="-col-end-1 min-h-12 justify-self-end rounded-full px-4 text-accent hover:bg-highlight"
+        className="-col-end-1 button-text justify-self-end"
         type="button"
         onClick={() => onChange({ ...DEFAULT_CATALOG_QUERY })}
       >

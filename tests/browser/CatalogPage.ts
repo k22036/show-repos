@@ -19,8 +19,40 @@ export class CatalogPage {
     return this.page.getByRole("alert");
   }
 
+  get searchInput() {
+    return this.page.getByRole("searchbox", { name: "Search repositories" });
+  }
+
+  get repositoryResults() {
+    return this.page.getByRole("region", { name: "Repository results" });
+  }
+
   repository(name: string) {
     return this.page.getByRole("link", { name, exact: true });
+  }
+
+  previewButton(name: string) {
+    return this.page.getByRole("button", {
+      name: `Preview README for ${name}`,
+    });
+  }
+
+  readmePane(name: string) {
+    return this.page.getByRole("complementary", { name: `${name} README` });
+  }
+
+  readmeDialog(name: string) {
+    return this.page.getByRole("dialog", { name: `${name} README` });
+  }
+
+  openReadme(name: string) {
+    return this.previewButton(name).click();
+  }
+
+  closeReadme() {
+    return this.page
+      .getByRole("button", { name: "Close README preview" })
+      .click();
   }
 
   async selectOwner(login: string) {

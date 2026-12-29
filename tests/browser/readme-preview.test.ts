@@ -1,0 +1,318 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { type Browser, chromium } from "playwright";
+
+import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
+
+import { createNextProductionProject } from "../fixtures/next-production";
+import { startReadmeGitHubMock } from "../fixtures/readme-github";
+import { CatalogPage } from "./CatalogPage";
+
+const { login, url: ownerUrl } = DEFAULT_CATALOG_OWNER;
+const guideDirectoryUrl = `${ownerUrl}/guide-ready/blob/main`;
+
+describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
+  "README preview",
+  () => {
+    let github: ReturnType<typeof startReadmeGitHubMock>;
+    let project: Awaited<ReturnType<typeof createNextProductionProject>>;
+    let server: ReturnType<typeof project.start>;
+    let browser: Browser;
+    let base: string;
+
+    beforeAll(async () => {
+      github = startReadmeGitHubMock();
+      project = await createNextProductionProject(github.origin, {
+        githubToken: "catalog-test-token",
+      });
+      await project.build();
+      server = project.start();
+      base = await server.waitForUrl();
+      browser = await chromium.launch();
+    }, 120_000);
+
+    afterAll(async () => {
+      await browser?.close();
+      await server?.[Symbol.asyncDispose]();
+      await project?.[Symbol.asyncDispose]();
+      await github?.stop();
+    });
+
+    test("requests only selected READMEs and keeps the current selection when requests overlap", async () => {
+      const slowRepository = "guide-slow";
+      const nextRepository = "guide-switch";
+      await using context = await browser.newContext({
+        viewport: { width: 1280, height: 720 },
+      });
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      const requestsBefore = github.readmeRequests.length;
+      await page.goto(base);
+      await catalog.searchInput.fill("guide");
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get("q"))
+        .toBe("guide");
+      await catalog.repository("outside-filter").waitFor({ state: "hidden" });
+      expect(github.readmeRequests.slice(requestsBefore)).toEqual([]);
+
+      try {
+        await catalog.openReadme(slowRepository);
+        const slowPane = catalog.readmePane(slowRepository);
+        await slowPane.getByText("Loading README…").waitFor();
+        await github.slowRequested;
+
+        await Promise.all([
+          page.waitForEvent("requestfailed", {
+            predicate: (request) =>
+              isReadmeRequest(request.url(), slowRepository),
+          }),
+          catalog.openReadme(nextRepository),
+        ]);
+        const pane = catalog.readmePane(nextRepository);
+        await pane.getByRole("heading", { name: "Setup guide" }).waitFor();
+        github.releaseSlow();
+        await github.slowResponded;
+        await slowPane.waitFor({ state: "hidden" });
+        expect(await pane.getByText("Outdated README").count()).toBe(0);
+        expect(github.readmeRequests.slice(requestsBefore)).toEqual([
+          { name: slowRepository, authorization: null },
+          { name: nextRepository, authorization: null },
+        ]);
+      } finally {
+        github.releaseSlow();
+      }
+    }, 20_000);
+
+    test("opens beside the repository list and restores focus and filters on Escape", async () => {
+      const repository = "guide-ready";
+      await using context = await browser.newContext({
+        viewport: { width: 1280, height: 720 },
+      });
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      const pane = catalog.readmePane(repository);
+      const trigger = catalog.previewButton(repository);
+      const search = catalog.searchInput;
+      await page.goto(`${base}/?q=guide`);
+      await catalog.repository("outside-filter").waitFor({ state: "hidden" });
+      await expect.poll(() => search.inputValue()).toBe("guide");
+
+      await catalog.openReadme(repository);
+      await pane.getByRole("heading", { name: "Setup guide" }).waitFor();
+      expect(await catalog.repository(repository).isVisible()).toBe(true);
+      const paneBounds = await pane.boundingBox();
+      const listBounds = await catalog.repositoryResults.boundingBox();
+      if (!listBounds || !paneBounds) throw new Error("Expected both panes.");
+      expect(paneBounds.x).toBeGreaterThan(listBounds.x + listBounds.width);
+      expect(await trigger.getAttribute("aria-expanded")).toBe("true");
+
+      await search.focus();
+      await search.press("Escape");
+      await pane.waitFor({ state: "hidden" });
+      expect(await search.inputValue()).toBe("guide");
+      expect(new URL(page.url()).searchParams.get("q")).toBe("guide");
+      expect(
+        await trigger.evaluate((button) => button === document.activeElement),
+      ).toBe(true);
+    });
+
+    test("renders GitHub Markdown with safe links and excludes embedded HTML", async () => {
+      await using context = await browser.newContext();
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      await page.goto(base);
+      await catalog.openReadme("guide-ready");
+      const pane = catalog.readmePane("guide-ready");
+      await pane
+        .getByRole("heading", { name: "Setup guide", level: 3 })
+        .waitFor();
+
+      const table = pane.getByRole("table");
+      expect(
+        await table
+          .getByRole("cell", { name: "Install dependencies" })
+          .isVisible(),
+      ).toBe(true);
+      expect(await pane.getByRole("checkbox").isChecked()).toBe(true);
+      expect(await pane.getByRole("checkbox").isDisabled()).toBe(true);
+      expect(
+        await pane.getByText("Run this from the project root.").isVisible(),
+      ).toBe(true);
+
+      expect(
+        await pane
+          .getByRole("link", { name: "View README on GitHub" })
+          .getAttribute("href"),
+      ).toBe(`${guideDirectoryUrl}/README.md`);
+      expect(
+        await pane
+          .getByRole("link", { name: "Installation" })
+          .getAttribute("href"),
+      ).toBe(`${guideDirectoryUrl}/docs/install.md`);
+      expect(
+        await pane
+          .getByRole("link", { name: "Project diagram" })
+          .getAttribute("href"),
+      ).toBe(`${guideDirectoryUrl}/docs/diagram.png`);
+      for (const name of ["Unsupported link", "Email the maintainer"]) {
+        expect(await pane.getByText(name).isVisible()).toBe(true);
+        expect(await pane.getByRole("link", { name }).count()).toBe(0);
+      }
+      expect(await pane.locator("script, img").count()).toBe(0);
+      expect(
+        await pane.getByText(/hidden (script|block|inline) text/i).count(),
+      ).toBe(0);
+    });
+
+    test("reuses a successful README in the browser and across browser contexts", async () => {
+      const repository = "guide-cache";
+      const requestsBefore = github.readmeRequests.length;
+      await using context = await browser.newContext();
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      const heading = catalog
+        .readmePane(repository)
+        .getByRole("heading", { name: "Setup guide" });
+      await page.goto(base);
+
+      const [initialResponse] = await Promise.all([
+        page.waitForResponse((response) =>
+          isReadmeRequest(response.url(), repository),
+        ),
+        catalog.openReadme(repository),
+      ]);
+      await heading.waitFor();
+      expect(await initialResponse.headerValue("cache-control")).toBe(
+        "public, max-age=60",
+      );
+      expect(await initialResponse.headerValue("cdn-cache-control")).toBe(
+        "public, max-age=60, stale-while-revalidate=30, stale-if-error=30",
+      );
+
+      await catalog.closeReadme();
+      await heading.waitFor({ state: "hidden" });
+      await catalog.openReadme(repository);
+      await heading.waitFor();
+      expect(github.readmeRequests.slice(requestsBefore)).toEqual([
+        { name: repository, authorization: null },
+      ]);
+
+      await using freshContext = await browser.newContext();
+      const freshPage = await freshContext.newPage();
+      const freshCatalog = new CatalogPage(freshPage);
+      await freshPage.goto(base);
+      await freshCatalog.openReadme(repository);
+      await freshCatalog
+        .readmePane(repository)
+        .getByRole("heading", { name: "Setup guide" })
+        .waitFor();
+      expect(github.readmeRequests.slice(requestsBefore)).toEqual([
+        { name: repository, authorization: null },
+      ]);
+    });
+
+    test("keeps long code inside the full-width mobile view and restores scroll and focus", async () => {
+      const repository = "guide-ready";
+      await using context = await browser.newContext({
+        viewport: { width: 390, height: 700 },
+        isMobile: true,
+        hasTouch: true,
+      });
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      const trigger = catalog.previewButton(repository);
+      const dialog = catalog.readmeDialog(repository);
+      await page.goto(`${base}/?q=guide`);
+      await trigger.scrollIntoViewIfNeeded();
+      const beforeScroll = await page.evaluate(() => window.scrollY);
+      expect(beforeScroll).toBeGreaterThan(0);
+
+      await catalog.openReadme(repository);
+      await dialog.getByRole("heading", { name: "Setup guide" }).waitFor();
+      expect(await dialog.boundingBox()).toMatchObject({
+        x: 0,
+        y: 0,
+        width: 390,
+        height: 700,
+      });
+      const code = await dialog.locator("pre").evaluate((block) => ({
+        width: block.clientWidth,
+        scrollWidth: block.scrollWidth,
+      }));
+      expect(code.width).toBeLessThan(390);
+      expect(code.scrollWidth).toBeGreaterThan(code.width);
+
+      await catalog.closeReadme();
+      await dialog.waitFor({ state: "hidden" });
+      expect(await page.evaluate(() => window.scrollY)).toBe(beforeScroll);
+      expect(
+        await trigger.evaluate((button) => button === document.activeElement),
+      ).toBe(true);
+      expect(new URL(page.url()).searchParams.get("q")).toBe("guide");
+
+      await catalog.openReadme(repository);
+      await dialog.waitFor();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      expect(await page.evaluate(() => window.scrollY)).toBe(beforeScroll);
+      expect(
+        await trigger.evaluate((button) => button === document.activeElement),
+      ).toBe(true);
+    });
+
+    test("distinguishes a missing README, a GitHub failure and a private repository", async () => {
+      const missingRepository = "guide-missing";
+      const failingRepository = "guide-error";
+      await using context = await browser.newContext();
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      await page.goto(base);
+      const [missingResponse] = await Promise.all([
+        page.waitForResponse((response) =>
+          isReadmeRequest(response.url(), missingRepository),
+        ),
+        catalog.openReadme(missingRepository),
+      ]);
+      expect(missingResponse.status()).toBe(404);
+      await catalog
+        .readmePane(missingRepository)
+        .getByText("This repository has no available README.")
+        .waitFor();
+      expect(await missingResponse.headerValue("cache-control")).toBe(
+        "no-store",
+      );
+      await catalog.closeReadme();
+      const [errorResponse] = await Promise.all([
+        page.waitForResponse((response) =>
+          isReadmeRequest(response.url(), failingRepository),
+        ),
+        catalog.openReadme(failingRepository),
+      ]);
+      expect(errorResponse.status()).toBe(502);
+      await catalog
+        .readmePane(failingRepository)
+        .getByRole("alert")
+        .filter({ hasText: "Could not load this README." })
+        .waitFor();
+      expect(await errorResponse.headerValue("cache-control")).toBe("no-store");
+
+      expect(await catalog.repository("guide-private").count()).toBe(0);
+      const response = await context.request.get(`${base}/api/readme`, {
+        params: { repository: `${login}/guide-private` },
+      });
+      expect(response.status()).toBe(404);
+      expect(github.readmeRequests.at(-1)).toEqual({
+        name: "guide-private",
+        authorization: null,
+      });
+    });
+  },
+);
+
+function isReadmeRequest(requestUrl: string, repository: string) {
+  const url = new URL(requestUrl);
+  return (
+    url.pathname === "/api/readme" &&
+    url.searchParams.get("repository") === `${login}/${repository}`
+  );
+}

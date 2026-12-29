@@ -3,28 +3,23 @@ import {
   beforeEach,
   describe,
   expect,
-  mock,
   setSystemTime,
   test,
 } from "bun:test";
 
-import { Octokit } from "@octokit/rest";
+import {
+  catalogFetch as githubFetch,
+  catalogToken as token,
+} from "./fixtures/octokit";
 
 const login = "example-owner";
 const profileUrl = `https://api.github.com/users/${login}`;
 const reposUrl = `${profileUrl}/repos`;
-const token = "test-token";
 const profile = {
   login,
   html_url: `https://github.com/${login}`,
   public_repos: 999,
 };
-
-const githubFetch =
-  mock<(url: string, init?: RequestInit) => Promise<Response>>();
-const octokit = new Octokit({ auth: token, request: { fetch: githubFetch } });
-octokit.log.error = () => {};
-await mock.module("../libs/octokit_auth", () => ({ octokit }));
 
 const { CatalogLoadError, loadCatalog } =
   await import("../libs/catalog/loadCatalog");

@@ -1,0 +1,99 @@
+import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
+
+const { login, url: ownerUrl } = DEFAULT_CATALOG_OWNER;
+const guideMarkdown = [
+  "# Setup guide",
+  "| Command | Purpose |\n| --- | --- |\n| `bun install` | Install dependencies |",
+  "- [x] Configured",
+  "See the setup note[^setup].\n\n[^setup]: Run this from the project root.",
+  "[Installation](docs/install.md)",
+  "[Unsupported link](javascript:void(0))",
+  "[Email the maintainer](mailto:maintainer@example.com)",
+  "![Project diagram](docs/diagram.png)",
+  "<script>Hidden script text</script>",
+  "<div>Hidden block text</div>",
+  "An example with <span>hidden inline text</span>.",
+  "```text",
+  "long-command-".repeat(40),
+  "```",
+].join("\n\n");
+
+export function startReadmeGitHubMock() {
+  const slowRequested = Promise.withResolvers<void>();
+  const releaseSlow = Promise.withResolvers<void>();
+  const slowResponded = Promise.withResolvers<void>();
+  const readmeRequests: { name: string; authorization: string | null }[] = [];
+  const repositoryNames = [
+    "guide-slow",
+    "guide-missing",
+    "guide-error",
+    "outside-filter",
+    ...Array.from({ length: 20 }, (_, index) => `guide-sample-${index + 1}`),
+    "guide-ready",
+    "guide-cache",
+    "guide-switch",
+    "guide-private",
+  ];
+  const api = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === `/users/${login}`) {
+        return Response.json({ login, html_url: ownerUrl });
+      }
+      if (pathname === `/users/${login}/repos`) {
+        return Response.json(
+          repositoryNames.map((name, index) => ({
+            id: index + 1,
+            name,
+            full_name: `${login}/${name}`,
+            html_url: `${ownerUrl}/${name}`,
+            private: name === "guide-private",
+            fork: false,
+            updated_at: "2026-12-20T00:00:00Z",
+          })),
+        );
+      }
+
+      const match = pathname.match(
+        new RegExp(`^/repos/${login}/([^/]+)/readme$`),
+      );
+      if (!match) return new Response(null, { status: 404 });
+      const name = match[1];
+      const authorization = request.headers.get("authorization");
+      readmeRequests.push({ name, authorization });
+
+      if (name === "guide-slow") {
+        slowRequested.resolve();
+        await releaseSlow.promise;
+        slowResponded.resolve();
+        return githubReadme(name, "# Outdated README");
+      }
+      if (["guide-ready", "guide-cache", "guide-switch"].includes(name)) {
+        return githubReadme(name, guideMarkdown);
+      }
+      if (name === "guide-private" && authorization) {
+        return githubReadme(name, "# Private README");
+      }
+      return new Response(null, { status: name === "guide-error" ? 503 : 404 });
+    },
+  });
+
+  return {
+    origin: api.url.origin,
+    readmeRequests,
+    slowRequested: slowRequested.promise,
+    slowResponded: slowResponded.promise,
+    releaseSlow: () => releaseSlow.resolve(),
+    stop: () => api.stop(true),
+  };
+}
+
+function githubReadme(name: string, markdown: string) {
+  return Response.json({
+    encoding: "base64",
+    content: Buffer.from(markdown).toString("base64"),
+    html_url: `${ownerUrl}/${name}/blob/main/README.md`,
+  });
+}

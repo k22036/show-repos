@@ -21,10 +21,7 @@ export function OwnerSelector({ login }: { login: string }) {
           autoComplete="off"
           className="min-h-12 min-w-0 grow rounded-lg border border-line bg-canvas px-4"
         />
-        <button
-          className="min-h-12 rounded-full bg-accent px-5 text-sm font-medium text-canvas hover:opacity-90"
-          type="submit"
-        >
+        <button className="button-filled" type="submit">
           View repositories
         </button>
       </div>

@@ -18,7 +18,7 @@ export default function CatalogError({ retry }: { retry: () => void }) {
         </div>
         <button
           type="button"
-          className="mt-4 min-h-12 rounded-full bg-accent px-5 text-sm font-medium text-canvas hover:opacity-90 disabled:opacity-60"
+          className="mt-4 button-filled"
           disabled={isRetrying}
           onClick={() => startTransition(retry)}
         >

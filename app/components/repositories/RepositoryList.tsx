@@ -2,7 +2,15 @@ import type { Repository } from "@/libs/catalog/types";
 
 import { RepositoryRow } from "./RepositoryRow";
 
-export function RepositoryList({ items }: { items: readonly Repository[] }) {
+export function RepositoryList({
+  items,
+  previewId,
+  onPreview,
+}: {
+  items: readonly Repository[];
+  previewId?: Repository["id"];
+  onPreview: (repository: Repository, trigger: HTMLButtonElement) => void;
+}) {
   return (
     <div className="@container border-y border-line">
       <div
@@ -15,7 +23,12 @@ export function RepositoryList({ items }: { items: readonly Repository[] }) {
       </div>
       <ul className="divide-y divide-line" role="list">
         {items.map((repository) => (
-          <RepositoryRow key={repository.id} repository={repository} />
+          <RepositoryRow
+            key={repository.id}
+            repository={repository}
+            previewOpen={repository.id === previewId}
+            onPreview={onPreview}
+          />
         ))}
       </ul>
     </div>
