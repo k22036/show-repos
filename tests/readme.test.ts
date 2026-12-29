@@ -122,6 +122,7 @@ function githubReadme(repo: string, markdown: string, etag: string) {
       encoding: "base64",
       content: Buffer.from(markdown).toString("base64"),
       html_url: `https://github.com/${owner}/${repo}/blob/main/README.md`,
+      path: "README.md",
     },
     { headers: { etag } },
   );

@@ -21,9 +21,10 @@ const githubReadmeSchema = z.object({
   encoding: z.literal("base64"),
   content: z.string(),
   html_url: z.url({ protocol: /^https$/, hostname: /^github\.com$/ }),
+  path: z.string().min(1),
 });
 
-export type Readme = { markdown: string; url: string };
+export type Readme = { markdown: string; url: string; rootUrl?: string };
 
 type ReadmeRepository = z.infer<typeof readmeRepositorySchema>;
 type ReadmeResult = {
@@ -60,11 +61,15 @@ async function fetchReadme(
       request: { signal: AbortSignal.timeout(10_000) },
     });
     const readme = githubReadmeSchema.parse(data);
+    const rootUrl = new URL(readme.html_url);
+    const fileSegments = readme.path.split("/").length;
+    rootUrl.pathname = `${rootUrl.pathname.split("/").slice(0, -fileSegments).join("/")}/`;
 
     return {
       readme: {
         markdown: Buffer.from(readme.content, "base64").toString("utf8"),
         url: readme.html_url,
+        rootUrl: rootUrl.href,
       },
       etag: headers.etag,
     };

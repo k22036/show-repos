@@ -38,7 +38,14 @@ export function useReadme(fullName: string): ReadmeState {
       }
       setState({
         status: "ready",
-        readme: { markdown: payload.markdown, url: payload.url },
+        readme: {
+          markdown: payload.markdown,
+          url: payload.url,
+          rootUrl:
+            "rootUrl" in payload && typeof payload.rootUrl === "string"
+              ? payload.rootUrl
+              : undefined,
+        },
       });
     }
 

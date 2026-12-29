@@ -14,7 +14,8 @@ import { startReadmeRequestObserver } from "../fixtures/readme-request-observer"
 import { CatalogPage } from "./CatalogPage";
 
 const { login, url: ownerUrl } = DEFAULT_CATALOG_OWNER;
-const guideDirectoryUrl = `${ownerUrl}/guide-ready/blob/main`;
+const guideRootUrl = `${ownerUrl}/guide-ready/blob/release/v2`;
+const guideDirectoryUrl = `${guideRootUrl}/.github`;
 
 describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
   "README preview",
@@ -163,6 +164,16 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       ).toBe(`${guideDirectoryUrl}/docs/install.md`);
       expect(
         await pane
+          .getByRole("link", { name: "Repository license" })
+          .getAttribute("href"),
+      ).toBe(`${guideRootUrl}/LICENSE`);
+      expect(
+        await pane
+          .getByRole("link", { name: "External documentation" })
+          .getAttribute("href"),
+      ).toBe("https://example.com/docs");
+      expect(
+        await pane
           .getByRole("link", { name: "Project diagram" })
           .getAttribute("href"),
       ).toBe(`${guideDirectoryUrl}/docs/diagram.png`);
@@ -179,6 +190,23 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       expect(
         await pane.getByText(/hidden (script|block|inline) text/i).count(),
       ).toBe(0);
+    });
+
+    test("follows a footnote inside the README preview", async () => {
+      const repository = "guide-ready";
+      await using context = await browser.newContext();
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      await page.goto(base);
+      await catalog.openReadme(repository);
+      const pane = catalog.readmePane(repository);
+
+      await pane.getByRole("link", { name: "Setup", exact: true }).click();
+      expect(await pane.locator(":focus").textContent()).toBe(
+        "setup: Run this from the project root.",
+      );
+      expect(context.pages()).toHaveLength(1);
+      expect(new URL(page.url()).hash).toBe("");
     });
 
     test("reuses a successful README in the browser, then at the server for a fresh context", async () => {

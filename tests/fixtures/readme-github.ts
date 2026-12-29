@@ -8,8 +8,10 @@ const guideMarkdown = [
   "# Setup guide",
   "| Command | Purpose |\n| --- | --- |\n| `bun install` | Install dependencies |",
   "- [x] Configured",
-  "See the setup note[^setup].\n\n[^setup]: Run this from the project root.",
+  "See the setup note[^Setup].\n\n[^setup]: Run this from the project root.",
   "[Installation](docs/install.md)",
+  "[Repository license](/LICENSE)",
+  "[External documentation](//example.com/docs)",
   "[Unsupported link](javascript:void(0))",
   "[Email the maintainer](mailto:maintainer@example.com)",
   "![Project diagram](docs/diagram.png)",
@@ -99,6 +101,7 @@ function githubReadme(name: string, markdown: string) {
   return Response.json({
     encoding: "base64",
     content: Buffer.from(markdown).toString("base64"),
-    html_url: `${ownerUrl}/${name}/blob/main/README.md`,
+    html_url: `${ownerUrl}/${name}/blob/release/v2/.github/README.md`,
+    path: ".github/README.md",
   });
 }
