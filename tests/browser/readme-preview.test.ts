@@ -10,6 +10,7 @@ import {
   typescriptExample,
   unknownLanguageExample,
 } from "../fixtures/readme-github";
+import { startReadmeRequestObserver } from "../fixtures/readme-request-observer";
 import { CatalogPage } from "./CatalogPage";
 
 const { login, url: ownerUrl } = DEFAULT_CATALOG_OWNER;
@@ -21,6 +22,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
     let github: ReturnType<typeof startReadmeGitHubMock>;
     let project: Awaited<ReturnType<typeof createNextProductionProject>>;
     let server: ReturnType<typeof project.start>;
+    let readmeObserver: ReturnType<typeof startReadmeRequestObserver>;
     let browser: Browser;
     let base: string;
 
@@ -31,12 +33,14 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       });
       await project.build();
       server = project.start();
-      base = await server.waitForUrl();
+      readmeObserver = startReadmeRequestObserver(await server.waitForUrl());
+      base = readmeObserver.origin;
       browser = await chromium.launch();
     }, 120_000);
 
     afterAll(async () => {
       await browser?.close();
+      await readmeObserver?.stop();
       await server?.[Symbol.asyncDispose]();
       await project?.[Symbol.asyncDispose]();
       await github?.stop();
@@ -50,14 +54,16 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       });
       const page = await context.newPage();
       const catalog = new CatalogPage(page);
-      const requestsBefore = github.readmeRequests.length;
+      const apiRequestsBefore = readmeObserver.repositories.length;
+      const githubRequestsBefore = github.readmeRequests.length;
       await page.goto(base);
       await catalog.searchInput.fill("guide");
       await expect
         .poll(() => new URL(page.url()).searchParams.get("q"))
         .toBe("guide");
       await catalog.repository("outside-filter").waitFor({ state: "hidden" });
-      expect(github.readmeRequests.slice(requestsBefore)).toEqual([]);
+      expect(readmeObserver.repositories).toHaveLength(apiRequestsBefore);
+      expect(github.readmeRequests).toHaveLength(githubRequestsBefore);
 
       try {
         await catalog.openReadme(slowRepository);
@@ -78,7 +84,11 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
         await github.slowResponded;
         await slowPane.waitFor({ state: "hidden" });
         expect(await pane.getByText("Outdated README").count()).toBe(0);
-        expect(github.readmeRequests.slice(requestsBefore)).toEqual([
+        expect(readmeObserver.repositories.slice(apiRequestsBefore)).toEqual([
+          `${login}/${slowRepository}`,
+          `${login}/${nextRepository}`,
+        ]);
+        expect(github.readmeRequests.slice(githubRequestsBefore)).toEqual([
           { name: slowRepository, authorization: null },
           { name: nextRepository, authorization: null },
         ]);
@@ -168,9 +178,18 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       ).toBe(0);
     });
 
-    test("reuses a successful README in the browser and across browser contexts", async () => {
+    test("reuses a successful README in the browser, then at the server for a fresh context", async () => {
       const repository = "guide-cache";
-      const requestsBefore = github.readmeRequests.length;
+      const fullName = `${login}/${repository}`;
+      const apiRequestsBefore = readmeObserver.repositories.length;
+      const githubRequestsBefore = github.readmeRequests.length;
+      const apiRequests = () =>
+        readmeObserver.repositories.slice(apiRequestsBefore);
+      const githubRequests = () =>
+        github.readmeRequests.slice(githubRequestsBefore);
+      const expectedGitHubRequests = [
+        { name: repository, authorization: null },
+      ];
       await using context = await browser.newContext();
       const page = await context.newPage();
       const catalog = new CatalogPage(page);
@@ -191,14 +210,15 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       expect(await initialResponse.headerValue("cdn-cache-control")).toBe(
         "public, max-age=60, stale-while-revalidate=30, stale-if-error=30",
       );
+      expect(apiRequests()).toEqual([fullName]);
+      expect(githubRequests()).toEqual(expectedGitHubRequests);
 
       await catalog.closeReadme();
       await heading.waitFor({ state: "hidden" });
       await catalog.openReadme(repository);
       await heading.waitFor();
-      expect(github.readmeRequests.slice(requestsBefore)).toEqual([
-        { name: repository, authorization: null },
-      ]);
+      expect(apiRequests()).toEqual([fullName]);
+      expect(githubRequests()).toEqual(expectedGitHubRequests);
 
       await using freshContext = await browser.newContext();
       const freshPage = await freshContext.newPage();
@@ -209,9 +229,8 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
         .readmePane(repository)
         .getByRole("heading", { name: "Setup guide" })
         .waitFor();
-      expect(github.readmeRequests.slice(requestsBefore)).toEqual([
-        { name: repository, authorization: null },
-      ]);
+      expect(apiRequests()).toEqual([fullName, fullName]);
+      expect(githubRequests()).toEqual(expectedGitHubRequests);
     });
 
     test("highlights TypeScript with readable contrast and preserves the source text", async () => {
@@ -312,40 +331,90 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       ).toBe(true);
     });
 
-    test("distinguishes a missing README, a GitHub failure and a private repository", async () => {
-      const missingRepository = "guide-missing";
-      const failingRepository = "guide-error";
+    test.each([
+      {
+        name: "a missing README",
+        repository: "guide-missing",
+        status: 404,
+        message: "This repository has no available README.",
+        isAlert: false,
+        githubRequestsAfterReopening: 1,
+      },
+      {
+        name: "a GitHub failure",
+        repository: "guide-error",
+        status: 502,
+        message: "Could not load this README.",
+        isAlert: true,
+        githubRequestsAfterReopening: 2,
+      },
+    ])(
+      "bypasses the browser cache for $name on reopen",
+      async ({
+        repository,
+        status,
+        message,
+        isAlert,
+        githubRequestsAfterReopening,
+      }) => {
+        const fullName = `${login}/${repository}`;
+        const apiRequestsBefore = readmeObserver.repositories.length;
+        const githubRequestsBefore = github.readmeRequests.length;
+        const githubRequest = { name: repository, authorization: null };
+        await using context = await browser.newContext();
+        const page = await context.newPage();
+        const catalog = new CatalogPage(page);
+        const pane = catalog.readmePane(repository);
+        const messageSource = isAlert ? pane.getByRole("alert") : pane;
+        await page.goto(base);
+
+        const firstResponse = await openReadmeAndWaitForResponse(
+          page,
+          catalog,
+          repository,
+        );
+        expect(firstResponse.status()).toBe(status);
+        expect(await firstResponse.headerValue("cache-control")).toBe(
+          "no-store",
+        );
+        await messageSource.getByText(message).waitFor();
+        expect(readmeObserver.repositories.slice(apiRequestsBefore)).toEqual([
+          fullName,
+        ]);
+        expect(github.readmeRequests.slice(githubRequestsBefore)).toEqual([
+          githubRequest,
+        ]);
+
+        await catalog.closeReadme();
+        await pane.waitFor({ state: "hidden" });
+        const reopenedResponse = await openReadmeAndWaitForResponse(
+          page,
+          catalog,
+          repository,
+        );
+        expect(reopenedResponse.status()).toBe(status);
+        expect(await reopenedResponse.headerValue("cache-control")).toBe(
+          "no-store",
+        );
+        await messageSource.getByText(message).waitFor();
+        expect(readmeObserver.repositories.slice(apiRequestsBefore)).toEqual([
+          fullName,
+          fullName,
+        ]);
+        expect(github.readmeRequests.slice(githubRequestsBefore)).toEqual(
+          Array.from(
+            { length: githubRequestsAfterReopening },
+            () => githubRequest,
+          ),
+        );
+      },
+    );
+
+    test("hides a private repository and requests its README without credentials", async () => {
       await using context = await browser.newContext();
       const page = await context.newPage();
       const catalog = new CatalogPage(page);
       await page.goto(base);
-      const missingResponse = await openReadmeAndWaitForResponse(
-        page,
-        catalog,
-        missingRepository,
-      );
-      expect(missingResponse.status()).toBe(404);
-      await catalog
-        .readmePane(missingRepository)
-        .getByText("This repository has no available README.")
-        .waitFor();
-      expect(await missingResponse.headerValue("cache-control")).toBe(
-        "no-store",
-      );
-      await catalog.closeReadme();
-      const errorResponse = await openReadmeAndWaitForResponse(
-        page,
-        catalog,
-        failingRepository,
-      );
-      expect(errorResponse.status()).toBe(502);
-      await catalog
-        .readmePane(failingRepository)
-        .getByRole("alert")
-        .filter({ hasText: "Could not load this README." })
-        .waitFor();
-      expect(await errorResponse.headerValue("cache-control")).toBe("no-store");
-
       expect(await catalog.repository("guide-private").count()).toBe(0);
       const response = await context.request.get(`${base}/api/readme`, {
         params: { repository: `${login}/guide-private` },
