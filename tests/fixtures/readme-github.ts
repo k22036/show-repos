@@ -1,6 +1,8 @@
 import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
 
-const { login, url: ownerUrl } = DEFAULT_CATALOG_OWNER;
+const { login } = DEFAULT_CATALOG_OWNER;
+export const alternateReadmeOwner = "other-owner";
+export const sharedReadmeRepository = "guide-shared";
 export const typescriptExample =
   '// Show this HTML as text\nconst message: string = "<script>example</script>";\n\n  console.log(message);';
 export const unknownLanguageExample = "  keep this indentation";
@@ -29,7 +31,8 @@ export function startReadmeGitHubMock() {
   const slowRequested = Promise.withResolvers<void>();
   const releaseSlow = Promise.withResolvers<void>();
   const slowResponded = Promise.withResolvers<void>();
-  const readmeRequests: { name: string; authorization: string | null }[] = [];
+  const readmeRequests: { fullName: string; authorization: string | null }[] =
+    [];
   const repositoryNames = [
     "guide-slow",
     "guide-missing",
@@ -40,21 +43,30 @@ export function startReadmeGitHubMock() {
     "guide-cache",
     "guide-switch",
     "guide-private",
+    sharedReadmeRepository,
   ];
   const api = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const { pathname } = new URL(request.url);
-      if (pathname === `/users/${login}`) {
-        return Response.json({ login, html_url: ownerUrl });
-      }
-      if (pathname === `/users/${login}/repos`) {
+      const user = pathname.match(/^\/users\/([^/]+)(\/repos)?$/);
+      if (user) {
+        const [, owner, repos] = user;
+        if (owner !== login && owner !== alternateReadmeOwner) {
+          return new Response(null, { status: 404 });
+        }
+        const ownerUrl = `https://github.com/${owner}`;
+        if (!repos) return Response.json({ login: owner, html_url: ownerUrl });
+
+        const names =
+          owner === login ? repositoryNames : [sharedReadmeRepository];
+        const firstId = owner === login ? 1 : repositoryNames.length + 1;
         return Response.json(
-          repositoryNames.map((name, index) => ({
-            id: index + 1,
+          names.map((name, index) => ({
+            id: firstId + index,
             name,
-            full_name: `${login}/${name}`,
+            full_name: `${owner}/${name}`,
             html_url: `${ownerUrl}/${name}`,
             private: name === "guide-private",
             fork: false,
@@ -63,25 +75,31 @@ export function startReadmeGitHubMock() {
         );
       }
 
-      const match = pathname.match(
-        new RegExp(`^/repos/${login}/([^/]+)/readme$`),
-      );
+      const match = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/readme$/);
       if (!match) return new Response(null, { status: 404 });
-      const name = match[1];
+      const [, owner, name] = match;
+      const fullName = `${owner}/${name}`;
       const authorization = request.headers.get("authorization");
-      readmeRequests.push({ name, authorization });
+      readmeRequests.push({ fullName, authorization });
 
+      if (fullName === `${alternateReadmeOwner}/${sharedReadmeRepository}`) {
+        return githubReadme(fullName, "# Alternate owner's guide");
+      }
+      if (owner !== login) return new Response(null, { status: 404 });
+      if (name === sharedReadmeRepository) {
+        return githubReadme(fullName, "# Default owner's guide");
+      }
       if (name === "guide-slow") {
         slowRequested.resolve();
         await releaseSlow.promise;
         slowResponded.resolve();
-        return githubReadme(name, "# Outdated README");
+        return githubReadme(fullName, "# Outdated README");
       }
       if (["guide-ready", "guide-cache", "guide-switch"].includes(name)) {
-        return githubReadme(name, guideMarkdown);
+        return githubReadme(fullName, guideMarkdown);
       }
       if (name === "guide-private" && authorization) {
-        return githubReadme(name, "# Private README");
+        return githubReadme(fullName, "# Private README");
       }
       return new Response(null, { status: name === "guide-error" ? 503 : 404 });
     },
@@ -97,11 +115,11 @@ export function startReadmeGitHubMock() {
   };
 }
 
-function githubReadme(name: string, markdown: string) {
+function githubReadme(fullName: string, markdown: string) {
   return Response.json({
     encoding: "base64",
     content: Buffer.from(markdown).toString("base64"),
-    html_url: `${ownerUrl}/${name}/blob/release/v2/.github/README.md`,
+    html_url: `https://github.com/${fullName}/blob/release/v2/.github/README.md`,
     path: ".github/README.md",
   });
 }

@@ -6,6 +6,8 @@ import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
 
 import { createNextProductionProject } from "../fixtures/next-production";
 import {
+  alternateReadmeOwner,
+  sharedReadmeRepository,
   startReadmeGitHubMock,
   typescriptExample,
   unknownLanguageExample,
@@ -90,8 +92,8 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
           `${login}/${nextRepository}`,
         ]);
         expect(github.readmeRequests.slice(githubRequestsBefore)).toEqual([
-          { name: slowRepository, authorization: null },
-          { name: nextRepository, authorization: null },
+          { fullName: `${login}/${slowRepository}`, authorization: null },
+          { fullName: `${login}/${nextRepository}`, authorization: null },
         ]);
       } finally {
         github.releaseSlow();
@@ -248,6 +250,41 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       expect(new URL(page.url()).hash).toBe("");
     });
 
+    test("closes the preview on owner change and loads the new owner's README for the same repository name", async () => {
+      const repository = sharedReadmeRepository;
+      const defaultFullName = `${login}/${repository}`;
+      const alternateFullName = `${alternateReadmeOwner}/${repository}`;
+      const apiRequestsBefore = readmeObserver.repositories.length;
+      const githubRequestsBefore = github.readmeRequests.length;
+      await using context = await browser.newContext({
+        viewport: { width: 1280, height: 720 },
+      });
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      const pane = catalog.readmePane(repository);
+      const guide = pane.getByRole("heading", { name: /owner's guide/ });
+      await page.goto(base);
+      await catalog.openReadme(repository);
+      expect(await guide.textContent()).toBe("Default owner's guide");
+
+      await catalog.selectOwner(alternateReadmeOwner);
+      await expect
+        .poll(() => catalog.repository(repository).getAttribute("href"))
+        .toBe(`https://github.com/${alternateFullName}`);
+      await pane.waitFor({ state: "hidden" });
+
+      await catalog.openReadme(repository);
+      expect(await guide.textContent()).toBe("Alternate owner's guide");
+      expect(readmeObserver.repositories.slice(apiRequestsBefore)).toEqual([
+        defaultFullName,
+        alternateFullName,
+      ]);
+      expect(github.readmeRequests.slice(githubRequestsBefore)).toEqual([
+        { fullName: defaultFullName, authorization: null },
+        { fullName: alternateFullName, authorization: null },
+      ]);
+    });
+
     test("reuses a successful README in the browser, then at the server for a fresh context", async () => {
       const repository = "guide-cache";
       const fullName = `${login}/${repository}`;
@@ -257,9 +294,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
         readmeObserver.repositories.slice(apiRequestsBefore);
       const githubRequests = () =>
         github.readmeRequests.slice(githubRequestsBefore);
-      const expectedGitHubRequests = [
-        { name: repository, authorization: null },
-      ];
+      const expectedGitHubRequests = [{ fullName, authorization: null }];
       await using context = await browser.newContext();
       const page = await context.newPage();
       const catalog = new CatalogPage(page);
@@ -421,7 +456,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
         const fullName = `${login}/${repository}`;
         const apiRequestsBefore = readmeObserver.repositories.length;
         const githubRequestsBefore = github.readmeRequests.length;
-        const githubRequest = { name: repository, authorization: null };
+        const githubRequest = { fullName, authorization: null };
         await using context = await browser.newContext();
         const page = await context.newPage();
         const catalog = new CatalogPage(page);
@@ -482,7 +517,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       });
       expect(response.status()).toBe(404);
       expect(github.readmeRequests.at(-1)).toEqual({
-        name: "guide-private",
+        fullName: `${login}/guide-private`,
         authorization: null,
       });
     });
