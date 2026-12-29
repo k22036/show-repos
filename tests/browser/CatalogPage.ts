@@ -37,12 +37,24 @@ export class CatalogPage {
     });
   }
 
+  isPreviewButtonFocused(name: string) {
+    return this.previewButton(name).evaluate(
+      (button) => button === document.activeElement,
+    );
+  }
+
   readmePane(name: string) {
     return this.page.getByRole("complementary", { name: `${name} README` });
   }
 
   readmeDialog(name: string) {
     return this.page.getByRole("dialog", { name: `${name} README` });
+  }
+
+  readmeHeading(repository: string, title: string) {
+    return this.readmePane(repository)
+      .or(this.readmeDialog(repository))
+      .getByRole("heading", { name: title });
   }
 
   openReadme(name: string) {

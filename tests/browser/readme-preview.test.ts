@@ -79,7 +79,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
           catalog.openReadme(nextRepository),
         ]);
         const pane = catalog.readmePane(nextRepository);
-        await pane.getByRole("heading", { name: "Setup guide" }).waitFor();
+        await catalog.readmeHeading(nextRepository, "Setup guide").waitFor();
         github.releaseSlow();
         await github.slowResponded;
         await slowPane.waitFor({ state: "hidden" });
@@ -112,7 +112,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       await expect.poll(() => search.inputValue()).toBe("guide");
 
       await catalog.openReadme(repository);
-      await pane.getByRole("heading", { name: "Setup guide" }).waitFor();
+      await catalog.readmeHeading(repository, "Setup guide").waitFor();
       expect(await catalog.repository(repository).isVisible()).toBe(true);
       const paneBounds = await pane.boundingBox();
       const listBounds = await catalog.repositoryResults.boundingBox();
@@ -125,9 +125,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       await pane.waitFor({ state: "hidden" });
       expect(await search.inputValue()).toBe("guide");
       expect(new URL(page.url()).searchParams.get("q")).toBe("guide");
-      expect(
-        await trigger.evaluate((button) => button === document.activeElement),
-      ).toBe(true);
+      expect(await catalog.isPreviewButtonFocused(repository)).toBe(true);
     });
 
     test("renders GitHub Markdown with safe links and excludes embedded HTML", async () => {
@@ -193,9 +191,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       await using context = await browser.newContext();
       const page = await context.newPage();
       const catalog = new CatalogPage(page);
-      const heading = catalog
-        .readmePane(repository)
-        .getByRole("heading", { name: "Setup guide" });
+      const heading = catalog.readmeHeading(repository, "Setup guide");
       await page.goto(base);
 
       const initialResponse = await openReadmeAndWaitForResponse(
@@ -225,10 +221,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       const freshCatalog = new CatalogPage(freshPage);
       await freshPage.goto(base);
       await freshCatalog.openReadme(repository);
-      await freshCatalog
-        .readmePane(repository)
-        .getByRole("heading", { name: "Setup guide" })
-        .waitFor();
+      await freshCatalog.readmeHeading(repository, "Setup guide").waitFor();
       expect(apiRequests()).toEqual([fullName, fullName]);
       expect(githubRequests()).toEqual(expectedGitHubRequests);
     });
@@ -297,7 +290,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       expect(beforeScroll).toBeGreaterThan(0);
 
       await catalog.openReadme(repository);
-      await dialog.getByRole("heading", { name: "Setup guide" }).waitFor();
+      await catalog.readmeHeading(repository, "Setup guide").waitFor();
       expect(await dialog.boundingBox()).toMatchObject({
         x: 0,
         y: 0,
@@ -316,9 +309,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       await catalog.closeReadme();
       await dialog.waitFor({ state: "hidden" });
       expect(await page.evaluate(() => window.scrollY)).toBe(beforeScroll);
-      expect(
-        await trigger.evaluate((button) => button === document.activeElement),
-      ).toBe(true);
+      expect(await catalog.isPreviewButtonFocused(repository)).toBe(true);
       expect(new URL(page.url()).searchParams.get("q")).toBe("guide");
 
       await catalog.openReadme(repository);
@@ -326,9 +317,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
       expect(await page.evaluate(() => window.scrollY)).toBe(beforeScroll);
-      expect(
-        await trigger.evaluate((button) => button === document.activeElement),
-      ).toBe(true);
+      expect(await catalog.isPreviewButtonFocused(repository)).toBe(true);
     });
 
     test.each([
