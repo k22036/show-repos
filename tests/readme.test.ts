@@ -68,14 +68,15 @@ test("revalidates an expired README with its ETag and handles changed content", 
   expect(requestEtag(2)).toBe('"original"');
 });
 
-test("drops the cached README when GitHub returns 404 after expiry", async () => {
+test("replaces an expired README with a short-lived missing result", async () => {
   const repo = "removed-repo";
+  const missingTtlMs = 15_000;
   readmeFetch
     .mockResolvedValueOnce(
       githubReadme(repo, "# Previously public", '"public"'),
     )
     .mockResolvedValueOnce(new Response(null, { status: 404 }))
-    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    .mockResolvedValueOnce(githubReadme(repo, "# Restored", '"restored"'));
 
   expect((await getReadme([owner, repo]))?.markdown).toBe(
     "# Previously public",
@@ -84,7 +85,12 @@ test("drops the cached README when GitHub returns 404 after expiry", async () =>
   expect(await getReadme([owner, repo])).toBeNull();
   expect(requestEtag(1)).toBe('"public"');
 
+  setSystemTime(now + ttlMs + missingTtlMs - 1);
   expect(await getReadme([owner, repo])).toBeNull();
+  expect(readmeFetch).toHaveBeenCalledTimes(2);
+
+  setSystemTime(now + ttlMs + missingTtlMs);
+  expect((await getReadme([owner, repo]))?.markdown).toBe("# Restored");
   expect(readmeFetch).toHaveBeenCalledTimes(3);
   expect(requestEtag(2)).toBeNull();
 });

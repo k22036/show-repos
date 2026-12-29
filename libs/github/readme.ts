@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { ownerLoginSchema } from "../catalog/ownerLogin";
 import { httpStatus } from "../httpStatus";
+import { createMemoryCache } from "../memoryCache";
 import { publicOctokit } from "../octokit_auth";
 
 export const readmeRepositorySchema = z.tuple([
@@ -29,44 +30,24 @@ type ReadmeResult = {
   readme: Readme;
   etag?: string;
 };
-type CachedReadme = ReadmeResult & { expiresAt: number };
-
-const readmeTtlMs = 60_000;
-const maxCachedReadmes = 32;
-const cachedReadmes = new Map<string, CachedReadme>();
-const pendingReadmes = new Map<string, Promise<ReadmeResult | null>>();
+const loadReadme = createMemoryCache<ReadmeResult | null>({
+  maxEntries: 32,
+  getTtlMs: (result) => (result === null ? 15_000 : 60_000),
+});
 
 export async function getReadme(
   repository: ReadmeRepository,
 ): Promise<Readme | null> {
   const key = repository.join("/").toLowerCase();
-  const cached = cachedReadmes.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.readme;
-
-  const pending = pendingReadmes.get(key);
-  if (pending) return (await pending)?.readme ?? null;
-
-  const request = fetchReadme(repository, cached);
-  pendingReadmes.set(key, request);
-
-  try {
-    const result = await request;
-    cachedReadmes.delete(key);
-    if (!result) return null;
-    if (cachedReadmes.size >= maxCachedReadmes) {
-      const oldest = cachedReadmes.keys().next().value;
-      if (oldest !== undefined) cachedReadmes.delete(oldest);
-    }
-    cachedReadmes.set(key, { ...result, expiresAt: Date.now() + readmeTtlMs });
-    return result.readme;
-  } finally {
-    pendingReadmes.delete(key);
-  }
+  const result = await loadReadme(key, (previous) =>
+    fetchReadme(repository, previous),
+  );
+  return result?.readme ?? null;
 }
 
 async function fetchReadme(
   [owner, repo]: ReadmeRepository,
-  previous?: ReadmeResult,
+  previous: ReadmeResult | null | undefined,
 ): Promise<ReadmeResult | null> {
   const etag = previous?.etag;
   try {

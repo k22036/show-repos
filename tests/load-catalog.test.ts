@@ -336,6 +336,28 @@ test.each(["production", "test"] as const)(
   },
 );
 
+test("shares an in-flight production load and retries after a shared failure", async () => {
+  environment.NODE_ENV = "production";
+  mockProfile();
+  githubFetch.mockResolvedValueOnce(
+    Response.json({ message: "Page failed" }, { status: 503 }),
+  );
+
+  const first = loadCatalog(login);
+  const concurrent = loadCatalog(login);
+  await Promise.all([
+    expect(first).rejects.toMatchObject({ code: "request_failed" }),
+    expect(concurrent).rejects.toMatchObject({ code: "request_failed" }),
+  ]);
+  expect(githubFetch).toHaveBeenCalledTimes(2);
+
+  mockProfile();
+  mockRepositoryPage([createRepository(1)]);
+  const retrieved = await loadCatalog(login);
+  expect(retrieved.items.map(({ id }) => id)).toEqual([1]);
+  expect(githubFetch).toHaveBeenCalledTimes(4);
+});
+
 describe("loadCatalog GitHub failures", () => {
   test.each([
     ["missing login", { login: undefined }],
