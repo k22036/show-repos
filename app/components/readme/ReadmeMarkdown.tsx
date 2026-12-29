@@ -6,6 +6,8 @@ import {
 } from "markdown-to-jsx/react";
 import type { ComponentProps } from "react";
 
+import { ReadmeCodeBlock } from "./ReadmeCodeBlock";
+
 function ReadmeLink({
   href,
   children,
@@ -38,13 +40,22 @@ const options: MarkdownToJSX.Options = {
       </div>
     ),
   },
-  renderRule(next, node) {
+  renderRule(next, node, _renderChildren, state) {
     if (
       node.type === RuleType.htmlBlock ||
       node.type === RuleType.htmlSelfClosing ||
       node.type === RuleType.htmlComment
     ) {
       return null;
+    }
+    if (node.type === RuleType.codeBlock && node.lang) {
+      return (
+        <ReadmeCodeBlock
+          key={state.key}
+          code={node.text}
+          language={node.lang}
+        />
+      );
     }
     return next();
   },

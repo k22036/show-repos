@@ -1,6 +1,9 @@
 import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
 
 const { login, url: ownerUrl } = DEFAULT_CATALOG_OWNER;
+export const typescriptExample =
+  '// Show this HTML as text\nconst message: string = "<script>example</script>";\n\n  console.log(message);';
+export const unknownLanguageExample = "  keep this indentation";
 const guideMarkdown = [
   "# Setup guide",
   "| Command | Purpose |\n| --- | --- |\n| `bun install` | Install dependencies |",
@@ -13,9 +16,10 @@ const guideMarkdown = [
   "<script>Hidden script text</script>",
   "<div>Hidden block text</div>",
   "An example with <span>hidden inline text</span>.",
-  "```text",
-  "long-command-".repeat(40),
-  "```",
+  ["```TS", typescriptExample, "```"].join("\n"),
+  ["```unknown", unknownLanguageExample, "```"].join("\n"),
+  "```\ncode without a language\n```",
+  ["```text", "long-command-".repeat(40), "```"].join("\n"),
 ].join("\n\n");
 
 export function startReadmeGitHubMock() {

@@ -5,7 +5,11 @@ import { type Browser, chromium } from "playwright";
 import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
 
 import { createNextProductionProject } from "../fixtures/next-production";
-import { startReadmeGitHubMock } from "../fixtures/readme-github";
+import {
+  startReadmeGitHubMock,
+  typescriptExample,
+  unknownLanguageExample,
+} from "../fixtures/readme-github";
 import { CatalogPage } from "./CatalogPage";
 
 const { login, url: ownerUrl } = DEFAULT_CATALOG_OWNER;
@@ -211,6 +215,42 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       ]);
     });
 
+    test("highlights fenced code with readable contrast and preserves plain code and whitespace", async () => {
+      const repository = "guide-ready";
+      await using context = await browser.newContext();
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      const pane = catalog.readmePane(repository);
+      await page.goto(base);
+      await catalog.openReadme(repository);
+
+      const typescript = pane.locator("pre > code.language-TS");
+      await typescript.locator("span").first().waitFor();
+      const { background, colors } = await typescript.evaluate((code) => ({
+        background: getComputedStyle(code.parentElement ?? code)
+          .backgroundColor,
+        colors: Array.from(
+          code.querySelectorAll("span"),
+          (token) => getComputedStyle(token).color,
+        ),
+      }));
+      const distinctColors = new Set(colors);
+      expect(distinctColors.size).toBeGreaterThan(1);
+      for (const foreground of distinctColors) {
+        expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(7);
+      }
+      expect(await typescript.textContent()).toBe(typescriptExample);
+      expect(await typescript.locator("script").count()).toBe(0);
+
+      const unknown = pane.locator("pre > code.language-unknown");
+      expect(await unknown.textContent()).toBe(unknownLanguageExample);
+      expect(await unknown.locator("span").count()).toBe(0);
+      const plain = pane
+        .locator("pre > code")
+        .filter({ hasText: "code without a language" });
+      expect(await plain.isVisible()).toBe(true);
+    });
+
     test("keeps long code inside the full-width mobile view and restores scroll and focus", async () => {
       const repository = "guide-ready";
       await using context = await browser.newContext({
@@ -235,10 +275,12 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
         width: 390,
         height: 700,
       });
-      const code = await dialog.locator("pre").evaluate((block) => ({
-        width: block.clientWidth,
-        scrollWidth: block.scrollWidth,
-      }));
+      const code = await dialog
+        .locator("pre:has(> .language-text)")
+        .evaluate((block) => ({
+          width: block.clientWidth,
+          scrollWidth: block.scrollWidth,
+        }));
       expect(code.width).toBeLessThan(390);
       expect(code.scrollWidth).toBeGreaterThan(code.width);
 
@@ -315,4 +357,20 @@ function isReadmeRequest(requestUrl: string, repository: string) {
     url.pathname === "/api/readme" &&
     url.searchParams.get("repository") === `${login}/${repository}`
   );
+}
+
+function relativeLuminance(rgbColor: string) {
+  const [red, green, blue] = (rgbColor.match(/[\d.]+/g) ?? []).map((value) => {
+    const channel = Number(value) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrastRatio(foreground: string, background: string) {
+  const text = relativeLuminance(foreground);
+  const surface = relativeLuminance(background);
+  return (Math.max(text, surface) + 0.05) / (Math.min(text, surface) + 0.05);
 }
