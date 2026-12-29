@@ -7,6 +7,7 @@ import { ownerLoginSchema } from "../catalog/ownerLogin";
 import { httpStatus } from "../httpStatus";
 import { createMemoryCache } from "../memoryCache";
 import { publicOctokit } from "../octokit_auth";
+import { getGitHubRetryTime, isGitHubRateLimit } from "./rateLimit";
 
 export const readmeRepositorySchema = z.tuple([
   ownerLoginSchema,
@@ -35,6 +36,7 @@ const loadReadme = createMemoryCache<ReadmeResult | null>({
   maxEntries: 32,
   getTtlMs: (result) => (result === null ? 15_000 : 60_000),
 });
+let retryReadmeAt = 0;
 
 export async function getReadme(
   repository: ReadmeRepository,
@@ -50,6 +52,11 @@ async function fetchReadme(
   [owner, repo]: ReadmeRepository,
   previous: ReadmeResult | null | undefined,
 ): Promise<ReadmeResult | null> {
+  if (retryReadmeAt > Date.now()) {
+    throw new Error("GitHub README requests are temporarily rate limited.");
+  }
+  retryReadmeAt = 0;
+
   const etag = previous?.etag;
   try {
     // This client has no token, so GitHub only returns public READMEs.
@@ -75,6 +82,9 @@ async function fetchReadme(
     };
   } catch (error) {
     if (error instanceof RequestError) {
+      if (isGitHubRateLimit(error)) {
+        retryReadmeAt = Math.max(retryReadmeAt, getGitHubRetryTime(error));
+      }
       if (error.status === httpStatus.notFound) return null;
       if (error.status === httpStatus.notModified && previous && etag) {
         return {

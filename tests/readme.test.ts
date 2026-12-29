@@ -111,6 +111,64 @@ test("retries a failed revalidation without extending the cached README's freshn
   expect(requestEtag(2)).toBe('"original"');
 });
 
+test.each([
+  {
+    name: "the primary rate limit",
+    repo: "primary-limit",
+    status: 403,
+    headers: new Headers({
+      "x-ratelimit-remaining": "0",
+      "x-ratelimit-reset": String(now / 1_000 + 40),
+    }),
+    waitMs: 40_000,
+  },
+  {
+    name: "the Retry-After delay",
+    repo: "retry-after",
+    status: 429,
+    headers: new Headers({ "retry-after": "20" }),
+    waitMs: 20_000,
+  },
+  {
+    name: "a secondary rate limit without a retry time",
+    repo: "secondary-limit",
+    status: 403,
+    headers: new Headers({
+      "x-ratelimit-remaining": "10",
+      "x-ratelimit-reset": String(now / 1_000 + 120),
+    }),
+    waitMs: 60_000,
+  },
+])(
+  "pauses uncached README requests for $name",
+  async ({ repo, status, headers, waitMs }) => {
+    const cachedRepo = `${repo}-cached`;
+    const otherRepo = `${repo}-other`;
+    readmeFetch
+      .mockResolvedValueOnce(githubReadme(cachedRepo, "# Cached", '"cached"'))
+      .mockResolvedValueOnce(
+        Response.json(
+          { message: "API rate limit exceeded" },
+          { status, headers },
+        ),
+      )
+      .mockResolvedValueOnce(
+        githubReadme(otherRepo, "# Recovered", '"recovered"'),
+      );
+
+    const cached = await getReadme([owner, cachedRepo]);
+    await expect(getReadme([owner, repo])).rejects.toMatchObject({ status });
+    setSystemTime(now + waitMs - 1);
+    await expect(getReadme([owner, otherRepo])).rejects.toThrow("rate limited");
+    expect(await getReadme([owner, cachedRepo])).toEqual(cached);
+    expect(readmeFetch).toHaveBeenCalledTimes(2);
+
+    setSystemTime(now + waitMs);
+    expect((await getReadme([owner, otherRepo]))?.markdown).toBe("# Recovered");
+    expect(readmeFetch).toHaveBeenCalledTimes(3);
+  },
+);
+
 function requestEtag(index: number) {
   const [, request] = readmeFetch.mock.calls[index];
   return new Headers(request?.headers).get("if-none-match");

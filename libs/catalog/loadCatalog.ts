@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { getAllRepos } from "../fetch_repos";
 import { getUserData } from "../fetch_user";
+import { isGitHubRateLimit } from "../github/rateLimit";
 import { createMemoryCache, shareInFlight } from "../memoryCache";
 import type { Catalog } from "./types";
 
@@ -51,15 +52,8 @@ async function fetchCatalog(login: string): Promise<Catalog> {
     };
   } catch (error) {
     if (error instanceof RequestError) {
-      const headers = error.response?.headers;
       if (error.status === 404) throw new CatalogLoadError("not_found");
-      if (
-        error.status === 429 ||
-        (error.status === 403 &&
-          (headers?.["x-ratelimit-remaining"] === "0" ||
-            headers?.["retry-after"] !== undefined ||
-            /rate limit/i.test(error.message)))
-      ) {
+      if (isGitHubRateLimit(error)) {
         throw new CatalogLoadError("rate_limited");
       }
     }
