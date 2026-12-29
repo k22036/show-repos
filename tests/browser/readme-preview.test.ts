@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { type Browser, chromium } from "playwright";
+import { type Browser, chromium, type Page } from "playwright";
 
 import { DEFAULT_CATALOG_OWNER } from "@/libs/catalog/defaults";
 
@@ -179,12 +179,11 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
         .getByRole("heading", { name: "Setup guide" });
       await page.goto(base);
 
-      const [initialResponse] = await Promise.all([
-        page.waitForResponse((response) =>
-          isReadmeRequest(response.url(), repository),
-        ),
-        catalog.openReadme(repository),
-      ]);
+      const initialResponse = await openReadmeAndWaitForResponse(
+        page,
+        catalog,
+        repository,
+      );
       await heading.waitFor();
       expect(await initialResponse.headerValue("cache-control")).toBe(
         "public, max-age=60",
@@ -320,12 +319,11 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       const page = await context.newPage();
       const catalog = new CatalogPage(page);
       await page.goto(base);
-      const [missingResponse] = await Promise.all([
-        page.waitForResponse((response) =>
-          isReadmeRequest(response.url(), missingRepository),
-        ),
-        catalog.openReadme(missingRepository),
-      ]);
+      const missingResponse = await openReadmeAndWaitForResponse(
+        page,
+        catalog,
+        missingRepository,
+      );
       expect(missingResponse.status()).toBe(404);
       await catalog
         .readmePane(missingRepository)
@@ -335,12 +333,11 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
         "no-store",
       );
       await catalog.closeReadme();
-      const [errorResponse] = await Promise.all([
-        page.waitForResponse((response) =>
-          isReadmeRequest(response.url(), failingRepository),
-        ),
-        catalog.openReadme(failingRepository),
-      ]);
+      const errorResponse = await openReadmeAndWaitForResponse(
+        page,
+        catalog,
+        failingRepository,
+      );
       expect(errorResponse.status()).toBe(502);
       await catalog
         .readmePane(failingRepository)
@@ -361,6 +358,20 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
     });
   },
 );
+
+async function openReadmeAndWaitForResponse(
+  page: Page,
+  catalog: CatalogPage,
+  repository: string,
+) {
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) =>
+      isReadmeRequest(candidate.url(), repository),
+    ),
+    catalog.openReadme(repository),
+  ]);
+  return response;
+}
 
 function isReadmeRequest(requestUrl: string, repository: string) {
   const url = new URL(requestUrl);
