@@ -129,6 +129,45 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       expect(await catalog.isPreviewButtonFocused(repository)).toBe(true);
     });
 
+    test.each([true, false])(
+      "restores focus after filtering out the invoking row (row returned: %s)",
+      async (rowReturned) => {
+        const repository = "guide-ready";
+        await using context = await browser.newContext({
+          viewport: { width: 1280, height: 720 },
+        });
+        const page = await context.newPage();
+        const catalog = new CatalogPage(page);
+        const trigger = catalog.previewButton(repository);
+        await page.goto(base);
+        await catalog.openReadme(repository);
+        await catalog.readmePane(repository).waitFor();
+
+        const filter = "outside-filter";
+        await catalog.searchInput.fill(filter);
+        await trigger.waitFor({ state: "detached" });
+        if (rowReturned) {
+          await catalog.searchInput.fill("");
+          await trigger.waitFor();
+        }
+
+        await catalog.searchInput.press("Escape");
+        await catalog.readmePane(repository).waitFor({ state: "hidden" });
+        expect(await catalog.searchInput.inputValue()).toBe(
+          rowReturned ? "" : filter,
+        );
+        if (rowReturned) {
+          expect(await catalog.isPreviewButtonFocused(repository)).toBe(true);
+        } else {
+          expect(
+            await catalog.repositoryResults.evaluate(
+              (results) => results === document.activeElement,
+            ),
+          ).toBe(true);
+        }
+      },
+    );
+
     test("renders GitHub Markdown with safe links and excludes embedded HTML", async () => {
       await using context = await browser.newContext();
       const page = await context.newPage();

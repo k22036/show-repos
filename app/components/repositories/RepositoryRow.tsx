@@ -42,6 +42,7 @@ export function RepositoryRow({
           <button
             type="button"
             className="button-outlined shrink-0"
+            data-readme-trigger={repository.id}
             aria-label={`Preview README for ${name}`}
             aria-expanded={previewOpen}
             onClick={(event) => onPreview(repository, event.currentTarget)}

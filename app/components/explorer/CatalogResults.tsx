@@ -9,6 +9,7 @@ export function CatalogResults({ items }: { items: readonly Repository[] }) {
   const [preview, setPreview] = useState<Repository | null>(null);
   const results = useRef<HTMLElement>(null);
   const invocation = useRef<{
+    repositoryId: Repository["id"];
     trigger: HTMLButtonElement;
     scrollY: number;
     top: number;
@@ -20,6 +21,7 @@ export function CatalogResults({ items }: { items: readonly Repository[] }) {
       return;
     }
     invocation.current = {
+      repositoryId: repository.id,
       trigger,
       scrollY: window.scrollY,
       top: trigger.getBoundingClientRect().top,
@@ -28,11 +30,17 @@ export function CatalogResults({ items }: { items: readonly Repository[] }) {
   }
 
   useLayoutEffect(() => {
-    if (!invocation.current) return;
-    const { trigger, scrollY, top } = invocation.current;
+    const openedFrom = invocation.current;
+    if (!openedFrom) return;
+    const { repositoryId, scrollY, top } = openedFrom;
+    const trigger = openedFrom.trigger.isConnected
+      ? openedFrom.trigger
+      : results.current?.querySelector<HTMLButtonElement>(
+          `button[data-readme-trigger="${repositoryId}"]`,
+        );
 
     // Keep the invoking row in place when the list changes width.
-    if (trigger.isConnected) {
+    if (trigger) {
       const offset = trigger.getBoundingClientRect().top - top;
       if (offset) window.scrollBy({ top: offset, behavior: "instant" });
     } else if (!preview) {
@@ -41,7 +49,7 @@ export function CatalogResults({ items }: { items: readonly Repository[] }) {
 
     if (preview) return;
     invocation.current = null;
-    (trigger.isConnected ? trigger : results.current)?.focus({
+    (trigger ?? results.current)?.focus({
       preventScroll: true,
     });
   }, [preview]);
