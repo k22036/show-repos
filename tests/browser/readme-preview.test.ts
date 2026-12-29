@@ -215,7 +215,7 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       ]);
     });
 
-    test("highlights fenced code with readable contrast and preserves plain code and whitespace", async () => {
+    test("highlights TypeScript with readable contrast and preserves the source text", async () => {
       const repository = "guide-ready";
       await using context = await browser.newContext();
       const page = await context.newPage();
@@ -241,6 +241,16 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       }
       expect(await typescript.textContent()).toBe(typescriptExample);
       expect(await typescript.locator("script").count()).toBe(0);
+    });
+
+    test("renders code as plain text when the fence has an unsupported or missing language", async () => {
+      const repository = "guide-ready";
+      await using context = await browser.newContext();
+      const page = await context.newPage();
+      const catalog = new CatalogPage(page);
+      const pane = catalog.readmePane(repository);
+      await page.goto(base);
+      await catalog.openReadme(repository);
 
       const unknown = pane.locator("pre > code.language-unknown");
       expect(await unknown.textContent()).toBe(unknownLanguageExample);
@@ -248,7 +258,8 @@ describe.skipIf(process.env.SHOW_REPOS_BROWSER_TEST !== "1")(
       const plain = pane
         .locator("pre > code")
         .filter({ hasText: "code without a language" });
-      expect(await plain.isVisible()).toBe(true);
+      expect(await plain.textContent()).toBe("code without a language");
+      expect(await plain.locator("span").count()).toBe(0);
     });
 
     test("keeps long code inside the full-width mobile view and restores scroll and focus", async () => {
